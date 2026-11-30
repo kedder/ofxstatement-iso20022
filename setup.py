@@ -2,7 +2,7 @@
 """Setup"""
 from setuptools import find_packages, setup
 
-version = "0.8.2.dev0"
+version = "0.8.2"
 
 with open("README.rst") as f:
     long_description = f.read()
