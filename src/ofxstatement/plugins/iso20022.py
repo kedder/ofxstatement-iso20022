@@ -366,7 +366,9 @@ class Iso20022Parser(AbstractStatementParser):
             )
             if date_match is None:
                 raise exceptions.ParseError(0, f"Invalid ISO 20022 date: {dt.text}")
-            return datetime.datetime.fromisoformat(date_match.group("date"))
+            return datetime.datetime.fromisoformat(
+                f"{date_match.group('date')}T00:00:00{date_match.group('timezone') or 'Z'}"
+            )
 
         raise exceptions.ParseError(0, "No ISO 20022 date or date-time value found")
 
