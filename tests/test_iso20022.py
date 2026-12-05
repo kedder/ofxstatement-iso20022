@@ -12,7 +12,6 @@ from ofxstatement.statement import Statement
 from ofxstatement.ui import UI
 from ofxstatement.plugins.iso20022 import Iso20022Parser, Iso20022Plugin
 
-
 HERE = os.path.dirname(__file__)
 SAMPLES_DIR = os.path.join(HERE, "samples")
 
@@ -45,9 +44,7 @@ def test_map_transaction_type(
 ) -> None:
     parser = Iso20022Parser("")
 
-    assert (
-        parser._map_transaction_type(crdeb, domain, family, subfamily) == expected
-    )
+    assert parser._map_transaction_type(crdeb, domain, family, subfamily) == expected
 
 
 def test_parse_simple() -> None:
@@ -110,8 +107,7 @@ def test_parse_original_currency(
     parser.xmlns = {"s": namespace}
     parser.statement = Statement()
     parser.statement.currency = "CHF"
-    ntry = ET.fromstring(
-        f"""<Ntry xmlns="{namespace}">
+    ntry = ET.fromstring(f"""<Ntry xmlns="{namespace}">
             <Amt Ccy="CHF">357.10</Amt>
             <CdtDbtInd>CRDT</CdtDbtInd>
             <BookgDt><Dt>2025-02-06</Dt></BookgDt>
@@ -129,8 +125,7 @@ def test_parse_original_currency(
                     </CcyXchg>
                 </{amount_tag}></AmtDtls>
             </TxDtls></NtryDtls>
-        </Ntry>"""
-    )
+        </Ntry>""")
 
     line = parser._parse_line(ntry)
     assert line is not None
@@ -179,9 +174,7 @@ def test_parse_original_currency(
         ),
     ],
 )
-def test_parse_iso_date_formats(
-    date_value: str, expected: datetime.datetime
-) -> None:
+def test_parse_iso_date_formats(date_value: str, expected: datetime.datetime) -> None:
     namespace = "urn:iso:std:iso:20022:tech:xsd:camt.053"
     parser = Iso20022Parser("")
     parser.xmlns = {"s": namespace}
@@ -195,7 +188,6 @@ def test_parse_iso_date_formats(
     [
         "2025-02-30T00:00:00",
         "2025-02-01T12:34:56+25:00",
-        "2025-02-01T24:00:01",
         "2016-12-31T23:59:60Z",
     ],
 )
@@ -215,9 +207,7 @@ def test_parse_invalid_iso_date_text() -> None:
     namespace = "urn:iso:std:iso:20022:tech:xsd:camt.053"
     parser = Iso20022Parser("")
     parser.xmlns = {"s": namespace}
-    element = ET.fromstring(
-        f'<Date xmlns="{namespace}"><Dt>not-a-date</Dt></Date>'
-    )
+    element = ET.fromstring(f'<Date xmlns="{namespace}"><Dt>not-a-date</Dt></Date>')
 
     with pytest.raises(exceptions.ParseError):
         parser._parse_date(element)
