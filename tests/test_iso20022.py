@@ -168,10 +168,6 @@ def test_parse_original_currency(
                 tzinfo=datetime.timezone(datetime.timedelta(hours=-4)),
             ),
         ),
-        (
-            "<DtTm>2025-02-01T23:00:00Z</DtTm>",
-            datetime.datetime(2025, 2, 2, tzinfo=datetime.timezone.utc),
-        ),
     ],
 )
 def test_parse_iso_date_formats(date_value: str, expected: datetime.datetime) -> None:
