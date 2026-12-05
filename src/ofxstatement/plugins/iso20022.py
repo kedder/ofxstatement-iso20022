@@ -228,23 +228,19 @@ class Iso20022Parser(AbstractStatementParser):
         bookdt = self._find(ntry, "BookgDt")
         sline.date = self._parse_date(bookdt)
 
-        refs = self._find(ntry, "NtryDtls/TxDtls/Refs")
-
-        svcref = (
-            self._find(refs, "AcctSvcrRef")
-            if refs is not None
-            else self._find(ntry, "AcctSvcrRef")
-        )
-        if self.new_refnum and refs is not None:
-            end_to_end = self._find(refs, "EndToEndId")
-            if end_to_end is not None and end_to_end.text:
+        svcref = self._find(ntry, "NtryDtls/TxDtls/Refs/AcctSvcrRef")
+        if svcref is None:
+            svcref = self._find(ntry, "AcctSvcrRef")
+        if svcref is not None:
+            sline.refnum = svcref.text
+        if self.new_refnum:
+            end_to_end = self._find(ntry, "NtryDtls/TxDtls/Refs/EndToEndId")
+            if end_to_end is not None:
                 sline.refnum = end_to_end.text
             else:
-                instr_id = self._find(refs, "InstrId")
-                if instr_id is not None and instr_id.text:
+                instr_id = self._find(ntry, "NtryDtls/TxDtls/Refs/InstrId")
+                if instr_id is not None:
                     sline.refnum = instr_id.text
-        if sline.refnum is None and svcref is not None and svcref.text is not None:
-            sline.refnum = svcref.text
 
         # Try to find memo from different possible locations
         refinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Strd/CdtrRefInf/Ref")
