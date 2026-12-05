@@ -99,20 +99,22 @@ def test_parse_original_currency_real() -> None:
     stmt = parser.parse()
 
     assert len(stmt.lines) == 13
-    assert [line.trntype for line in stmt.lines] == [
-        "DEBIT",
-        "DEBIT",
-        "DEBIT",
-        "CREDIT",
-        "DEBIT",
-        "DEBIT",
-        "DEBIT",
-        "DEBIT",
-        "PAYMENT",
-        "DEBIT",
-        "PAYMENT",
-        "DEBIT",
-        "DEBIT",
+    assert [
+        (line.trntype, line.id, line.payee) for line in stmt.lines
+    ] == [
+        ("DEBIT", "SAMPLE-ACCTSVCRREF-0002", None),
+        ("DEBIT", "SAMPLE-ACCTSVCRREF-0004", None),
+        ("DEBIT", "SAMPLE-ACCTSVCRREF-0006", None),
+        ("CREDIT", "SAMPLE-ACCTSVCRREF-0008", "Sample entity 002"),
+        ("DEBIT", "SAMPLE-ACCTSVCRREF-0010", None),
+        ("DEBIT", "SAMPLE-ACCTSVCRREF-0012", None),
+        ("DEBIT", "SAMPLE-ACCTSVCRREF-0014", None),
+        ("DEBIT", "SAMPLE-ACCTSVCRREF-0016", None),
+        ("PAYMENT", "SAMPLE-ACCTSVCRREF-0018", "Sample entity 004"),
+        ("DEBIT", "SAMPLE-ACCTSVCRREF-0020", None),
+        ("PAYMENT", "SAMPLE-ACCTSVCRREF-0022", "Sample entity 005"),
+        ("DEBIT", "SAMPLE-ACCTSVCRREF-0024", None),
+        ("DEBIT", "SAMPLE-ACCTSVCRREF-0026", None),
     ]
     foreign_currency_lines = [
         line for line in stmt.lines if line.orig_currency is not None
