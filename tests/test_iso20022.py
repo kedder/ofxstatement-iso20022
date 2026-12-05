@@ -2,10 +2,13 @@ import os
 import datetime
 from decimal import Decimal
 from typing import Optional
+from xml.etree import ElementTree as ET
 
 import pytest
 
 from ofxstatement import exceptions
+from ofxstatement.ofx import OfxWriter
+from ofxstatement.statement import Statement
 from ofxstatement.ui import UI
 from ofxstatement.plugins.iso20022 import Iso20022Parser, Iso20022Plugin
 
@@ -89,6 +92,43 @@ def test_parse_unconfigured_currency() -> None:
     # WHEN
     with pytest.raises(exceptions.ParseError):
         stmt = parser.parse()
+
+
+@pytest.mark.parametrize("amount_tag", ["TxAmt", "InstdAmt"])
+def test_parse_original_currency(amount_tag: str) -> None:
+    namespace = "urn:iso:std:iso:20022:tech:xsd:camt.053"
+    parser = Iso20022Parser("")
+    parser.xmlns = {"s": namespace}
+    parser.statement = Statement()
+    parser.statement.currency = "CHF"
+    ntry = ET.fromstring(
+        f"""<Ntry xmlns="{namespace}">
+            <Amt Ccy="CHF">357.10</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <BookgDt><Dt>2025-02-06</Dt></BookgDt>
+            <ValDt><Dt>2025-02-06</Dt></ValDt>
+            <NtryDtls><TxDtls>
+                <Refs><AcctSvcrRef>foreign-currency-ref</AcctSvcrRef></Refs>
+                <AmtDtls><{amount_tag}>
+                    <Amt Ccy="EUR">385.14</Amt>
+                    <CcyXchg>
+                        <SrcCcy>EUR</SrcCcy><TrgtCcy>CHF</TrgtCcy>
+                        <XchgRate>0.9272</XchgRate>
+                    </CcyXchg>
+                </{amount_tag}></AmtDtls>
+            </TxDtls></NtryDtls>
+        </Ntry>"""
+    )
+
+    line = parser._parse_line(ntry)
+    assert line is not None
+    assert line.orig_currency is not None
+    assert line.orig_currency.symbol == "EUR"
+    assert line.orig_currency.rate == Decimal("0.9272")
+
+    parser.statement.lines.append(line)
+    ofx = OfxWriter(parser.statement).toxml()
+    assert "<ORIG_CURRENCY><CURSYM>EUR</CURSYM>" in ofx
 
 
 def test_parse_gcamp6() -> None:

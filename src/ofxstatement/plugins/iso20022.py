@@ -8,7 +8,7 @@ from typing import Dict, List, Optional
 from ofxstatement import exceptions
 from ofxstatement.parser import AbstractStatementParser
 from ofxstatement.plugin import Plugin
-from ofxstatement.statement import Statement, StatementLine
+from ofxstatement.statement import Currency, Statement, StatementLine
 
 # ISO20022_NAMESPACE_ROOT = "urn:iso:std:iso:20022"
 CAMT052_NAMESPACE_ROOT = "urn:iso:std:iso:20022:tech:xsd:camt.052"
@@ -253,13 +253,23 @@ class Iso20022Parser(AbstractStatementParser):
         # The transaction amount in TxAmt is usually the original currency
         # amount. Some banks instead provide that value in InstdAmt.
         orig_amount = self._find(ntry, "NtryDtls/TxDtls/AmtDtls/TxAmt/Amt")
+        exchange_rate = self._find(
+            ntry, "NtryDtls/TxDtls/AmtDtls/TxAmt/CcyXchg/XchgRate"
+        )
         if orig_amount is None:
             orig_amount = self._find(ntry, "NtryDtls/TxDtls/AmtDtls/InstdAmt/Amt")
+            exchange_rate = self._find(
+                ntry, "NtryDtls/TxDtls/AmtDtls/InstdAmt/CcyXchg/XchgRate"
+            )
         if orig_amount is not None:
             orig_ccy = orig_amount.get("Ccy")
             if orig_ccy and orig_ccy != self.statement.currency:
-                sline.origamt = self._parse_amount(orig_amount)
-                sline.origcurrency = orig_ccy
+                rate = (
+                    Decimal(exchange_rate.text)
+                    if exchange_rate is not None and exchange_rate.text
+                    else None
+                )
+                sline.orig_currency = Currency(orig_ccy, rate)
 
         return sline
 
