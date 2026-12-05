@@ -97,7 +97,9 @@ def test_parse_original_currency() -> None:
     stmt = parser.parse()
 
     assert len(stmt.lines) == 2
-    for line, expected_id in zip(stmt.lines, ("txamt-ref", "entry-level-ref")):
+    for line, expected_id in zip(
+        stmt.lines, ("txamt-ref", "1a25ae8bb93c6ace604d70cc4a00d8726497dfc4")
+    ):
         assert line.orig_currency is not None
         assert line.orig_currency.symbol == "EUR"
         assert line.orig_currency.rate == Decimal("0.9272")
@@ -291,7 +293,7 @@ def test_parse_camt052() -> None:
     )
     assert line0.memo == "BELASTUNG"
     assert line0.payee == "SPARKASSE PFORZHEIM CALW"
-    assert line0.refnum == "NONREF"
+    assert line0.refnum == None
     assert line0.trntype == "DEBIT"
 
 

@@ -283,8 +283,17 @@ class Iso20022Parser(AbstractStatementParser):
                     else None
                 )
                 sline.orig_currency = Currency(orig_ccy, rate)
-        sline.id = sline.refnum or generate_unique_transaction_id(sline, seen_ids)
-        seen_ids.add(sline.id)
+        if sline.refnum:
+            sline.id = sline.refnum
+        else:
+            try:
+                sline.id = generate_unique_transaction_id(sline, seen_ids)
+            except AssertionError as exc:
+                raise exceptions.ParseError(
+                    0, "Transaction date is missing, cannot generate unique ID"
+                ) from exc
+        if sline.id:
+            seen_ids.add(sline.id)
         return sline
 
     def _map_transaction_type(
