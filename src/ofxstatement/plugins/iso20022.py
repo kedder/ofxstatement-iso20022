@@ -30,7 +30,10 @@ class Iso20022Plugin(Plugin):
     def get_parser(self, filename: str) -> "Iso20022Parser":
         default_ccy = self.settings.get("currency")
         default_iban = self.settings.get("iban")
-        parser = Iso20022Parser(filename, currency=default_ccy, iban=default_iban)
+        new_refnum = self.settings.get("new_refnum", False)
+        parser = Iso20022Parser(
+            filename, currency=default_ccy, iban=default_iban, new_refnum=new_refnum
+        )
         return parser
 
 
@@ -39,11 +42,16 @@ class Iso20022Parser(AbstractStatementParser):
     xmlns: Dict[str, str]
 
     def __init__(
-        self, filename: str, currency: Optional[str] = None, iban: Optional[str] = None
+        self,
+        filename: str,
+        currency: Optional[str] = None,
+        iban: Optional[str] = None,
+        new_refnum: bool = False,
     ):
         self.filename = filename
         self.currency = currency
         self.iban = iban
+        self.new_refnum = new_refnum
 
     def parse(self) -> Statement:
         """Main entry point for parsers"""
@@ -221,21 +229,22 @@ class Iso20022Parser(AbstractStatementParser):
         sline.date = self._parse_date(bookdt)
 
         refs = self._find(ntry, "NtryDtls/TxDtls/Refs")
-        svcref = None
-        if refs is not None:
+
+        svcref = (
+            self._find(refs, "AcctSvcrRef")
+            if refs is not None
+            else self._find(ntry, "AcctSvcrRef")
+        )
+        if self.new_refnum and refs is not None:
             end_to_end = self._find(refs, "EndToEndId")
-            instr_id = self._find(refs, "InstrId")
-            acct_ref = self._find(refs, "AcctSvcrRef")
-            for ref in (end_to_end, instr_id, acct_ref):
-                if ref is not None and ref.text:
-                    sline.refnum = ref.text
-                    break
-        if sline.refnum is None:
-            svcref = self._find(ntry, "NtryDtls/TxDtls/Refs/AcctSvcrRef")
-            if svcref is None:
-                svcref = self._find(ntry, "AcctSvcrRef")
-            if svcref is not None:
-                sline.refnum = svcref.text
+            if end_to_end is not None and end_to_end.text:
+                sline.refnum = end_to_end.text
+            else:
+                instr_id = self._find(refs, "InstrId")
+                if instr_id is not None and instr_id.text:
+                    sline.refnum = instr_id.text
+        if sline.refnum is None and svcref is not None and svcref.text is not None:
+            sline.refnum = svcref.text
 
         # Try to find memo from different possible locations
         refinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Strd/CdtrRefInf/Ref")
