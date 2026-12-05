@@ -90,7 +90,7 @@ def test_parse_unconfigured_currency() -> None:
         stmt = parser.parse()
 
 
-def test_parse_original_currency_real() -> None:
+def test_parse_camt053_pruned_anonymized() -> None:
     plugin = Iso20022Plugin(UI(), {})
     parser = plugin.get_parser(
         os.path.join(SAMPLES_DIR, "camt053_pruned_anonymized.xml")
@@ -99,9 +99,7 @@ def test_parse_original_currency_real() -> None:
     stmt = parser.parse()
 
     assert len(stmt.lines) == 13
-    assert [
-        (line.trntype, line.id, line.payee) for line in stmt.lines
-    ] == [
+    assert [(line.trntype, line.id, line.payee) for line in stmt.lines] == [
         ("DEBIT", "SAMPLE-ACCTSVCRREF-0002", None),
         ("DEBIT", "SAMPLE-ACCTSVCRREF-0004", None),
         ("DEBIT", "SAMPLE-ACCTSVCRREF-0006", None),
@@ -127,9 +125,7 @@ def test_parse_original_currency_real() -> None:
     assert line.orig_currency.rate == Decimal("0.9272")
     assert line.amount == Decimal("357.10")
     assert line.date == datetime.datetime(2025, 2, 6, tzinfo=datetime.timezone.utc)
-    assert line.date_user == datetime.datetime(
-        2025, 2, 6, tzinfo=datetime.timezone.utc
-    )
+    assert line.date_user == datetime.datetime(2025, 2, 6, tzinfo=datetime.timezone.utc)
     assert line.memo == "Sample transaction detail 004"
     assert line.payee == "Sample entity 002"
     assert line.refnum == "SAMPLE-ACCTSVCRREF-0008"
