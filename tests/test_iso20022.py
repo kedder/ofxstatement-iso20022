@@ -102,7 +102,7 @@ def test_parse_unconfigured_currency() -> None:
     ("end_to_end_id", "expected_fitid"),
     [
         ("end-to-end-ref", "end-to-end-ref"),
-        ("NOTPROVIDED", None),
+        ("NOTPROVIDED", "1a25ae8bb93c6ace604d70cc4a00d8726497dfc4"),
     ],
 )
 def test_parse_original_currency(
@@ -257,9 +257,7 @@ def test_parse_gcamp6() -> None:
 
     assert stmt.bank_id is None
     assert stmt.end_balance == Decimal("10000.0")
-    assert stmt.end_date == datetime.datetime(
-        2017, 1, 31, tzinfo=datetime.timezone.utc
-    )
+    assert stmt.end_date == datetime.datetime(2017, 1, 31, tzinfo=datetime.timezone.utc)
     assert stmt.start_balance == Decimal("0.0")
     assert stmt.start_date == datetime.datetime(
         2015, 12, 31, tzinfo=datetime.timezone.utc
@@ -368,7 +366,6 @@ def test_parse_camt052() -> None:
     assert line0.date_user == datetime.datetime(
         2021, 2, 5, tzinfo=datetime.timezone.utc
     )
-    assert line0.id is None
     assert line0.memo == "BELASTUNG"
     assert line0.payee == "SPARKASSE PFORZHEIM CALW"
     assert line0.refnum == "NONREF"

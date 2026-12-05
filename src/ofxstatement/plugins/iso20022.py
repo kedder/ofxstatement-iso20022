@@ -8,7 +8,12 @@ from typing import Dict, List, Optional
 from ofxstatement import exceptions
 from ofxstatement.parser import AbstractStatementParser
 from ofxstatement.plugin import Plugin
-from ofxstatement.statement import Currency, Statement, StatementLine
+from ofxstatement.statement import (
+    Currency,
+    Statement,
+    StatementLine,
+    generate_transaction_id,
+)
 
 # ISO20022_NAMESPACE_ROOT = "urn:iso:std:iso:20022"
 CAMT052_NAMESPACE_ROOT = "urn:iso:std:iso:20022:tech:xsd:camt.052"
@@ -226,14 +231,6 @@ class Iso20022Parser(AbstractStatementParser):
         if svcref is not None:
             sline.refnum = svcref.text
 
-        end_to_end_id = self._find(ntry, "NtryDtls/TxDtls/Refs/EndToEndId")
-        if (
-            end_to_end_id is not None
-            and end_to_end_id.text
-            and end_to_end_id.text != "NOTPROVIDED"
-        ):
-            sline.id = end_to_end_id.text
-
         # Try to find memo from different possible locations
         refinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Strd/CdtrRefInf/Ref")
         rmtinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Ustrd")
@@ -278,6 +275,15 @@ class Iso20022Parser(AbstractStatementParser):
                     else None
                 )
                 sline.orig_currency = Currency(orig_ccy, rate)
+        end_to_end_id = self._find(ntry, "NtryDtls/TxDtls/Refs/EndToEndId")
+        if (
+            end_to_end_id is not None
+            and end_to_end_id.text
+            and end_to_end_id.text != "NOTPROVIDED"
+        ):
+            sline.id = end_to_end_id.text
+        else:
+            sline.id = generate_transaction_id(sline)
 
         return sline
 
