@@ -354,25 +354,21 @@ class Iso20022Parser(AbstractStatementParser):
         if dtnode is None:
             return None
 
-        dt = self._find(dtnode, "Dt")
         dttm = self._find(dtnode, "DtTm")
+        if dttm is not None and dttm.text is not None:
+            return datetime.datetime.fromisoformat(dttm.text.strip())
 
+        dt = self._find(dtnode, "Dt")
         if dt is not None and dt.text is not None:
-            dtvalue = self._notimezone(dt.text)
-            return datetime.datetime.strptime(dtvalue, "%Y-%m-%d")
-        else:
-            assert dttm is not None and dttm.text is not None
-            dtvalue = self._notimezone(dttm.text)
-            return datetime.datetime.strptime(dtvalue, "%Y-%m-%dT%H:%M:%S")
+            date_match = re.fullmatch(
+                r"(?P<date>\d{4}-\d{2}-\d{2})(?P<timezone>Z|[+-]\d{2}:\d{2})?",
+                dt.text.strip(),
+            )
+            if date_match is None:
+                raise exceptions.ParseError(0, f"Invalid ISO 20022 date: {dt.text}")
+            return datetime.datetime.fromisoformat(date_match.group("date"))
 
-    def _notimezone(self, dt: str) -> str:
-        # Sometimes we are getting time with ridiculous timezone, like
-        # "2017-04-01+02:00", which is unparseable by any python parsers. Strip
-        # out such timezone for good.
-        if "+" not in dt:
-            return dt
-        dt, tz = dt.split("+")
-        return dt
+        raise exceptions.ParseError(0, "No ISO 20022 date or date-time value found")
 
     def _parse_amount(self, amtnode: ET.Element) -> Decimal:
         assert amtnode.text is not None

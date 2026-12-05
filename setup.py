@@ -20,7 +20,6 @@ setup(
     classifiers=[
         "Development Status :: 3 - Alpha",
         "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
         "Programming Language :: Python :: 3.13",
@@ -37,7 +36,7 @@ setup(
     entry_points={
         "ofxstatement": ["iso20022 = ofxstatement.plugins.iso20022:Iso20022Plugin"]
     },
-    python_requires=">=3.10",
+    python_requires=">=3.11",
     install_requires=["ofxstatement"],
     extras_require={"test": ["pytest"]},
     include_package_data=True,
