@@ -12,7 +12,7 @@ from ofxstatement.statement import (
     Currency,
     Statement,
     StatementLine,
-    generate_transaction_id,
+    generate_unique_transaction_id,
 )
 
 # ISO20022_NAMESPACE_ROOT = "urn:iso:std:iso:20022"
@@ -186,13 +186,16 @@ class Iso20022Parser(AbstractStatementParser):
 
     def _parse_lines(self, tree: ET.ElementTree) -> None:
         stmt = self._get_statement_el(tree)
+        seen_ids: set[str] = set()
 
         for ntry in self._findall(stmt, "Ntry"):
-            sline = self._parse_line(ntry)
+            sline = self._parse_line(ntry, seen_ids)
             if sline is not None:
                 self.statement.lines.append(sline)
 
-    def _parse_line(self, ntry: ET.Element) -> Optional[StatementLine]:
+    def _parse_line(
+        self, ntry: ET.Element, seen_ids: set[str]
+    ) -> Optional[StatementLine]:
         sline = StatementLine()
 
         crdeb = self._findstrict(ntry, "CdtDbtInd").text
@@ -206,6 +209,7 @@ class Iso20022Parser(AbstractStatementParser):
             return None
 
         amt = self._parse_amount(amtnode)
+        # Only the first TxDtls in an entry is currently processed.
         if crdeb == CD_DEBIT:
             amt = -amt
             payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Cdtr/Pty/Nm")
@@ -229,7 +233,11 @@ class Iso20022Parser(AbstractStatementParser):
         if svcref is None:
             svcref = self._find(ntry, "AcctSvcrRef")
         if svcref is not None:
-            sline.refnum = svcref.text
+            sline.refnum = (
+                svcref.text
+                if svcref.text not in ("", "NOTPROVIDED", "NONREF")
+                else None
+            )
 
         # Try to find memo from different possible locations
         refinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Strd/CdtrRefInf/Ref")
@@ -275,16 +283,8 @@ class Iso20022Parser(AbstractStatementParser):
                     else None
                 )
                 sline.orig_currency = Currency(orig_ccy, rate)
-        end_to_end_id = self._find(ntry, "NtryDtls/TxDtls/Refs/EndToEndId")
-        if (
-            end_to_end_id is not None
-            and end_to_end_id.text
-            and end_to_end_id.text != "NOTPROVIDED"
-        ):
-            sline.id = end_to_end_id.text
-        else:
-            sline.id = generate_transaction_id(sline)
-
+        sline.id = sline.refnum or generate_unique_transaction_id(sline, seen_ids)
+        seen_ids.add(sline.id)
         return sline
 
     def _map_transaction_type(
@@ -362,7 +362,12 @@ class Iso20022Parser(AbstractStatementParser):
 
         dttm = self._find(dtnode, "DtTm")
         if dttm is not None and dttm.text is not None:
-            return datetime.datetime.fromisoformat(dttm.text.strip())
+            try:
+                return datetime.datetime.fromisoformat(dttm.text.strip())
+            except ValueError as exc:
+                raise exceptions.ParseError(
+                    0, f"Invalid ISO 20022 date-time: {dttm.text}"
+                ) from exc
 
         dt = self._find(dtnode, "Dt")
         if dt is not None and dt.text is not None:
@@ -372,9 +377,15 @@ class Iso20022Parser(AbstractStatementParser):
             )
             if date_match is None:
                 raise exceptions.ParseError(0, f"Invalid ISO 20022 date: {dt.text}")
-            return datetime.datetime.fromisoformat(
-                f"{date_match.group('date')}T00:00:00{date_match.group('timezone') or 'Z'}"
-            )
+            try:
+                return datetime.datetime.fromisoformat(
+                    f"{date_match.group('date')}T00:00:00"
+                    f"{date_match.group('timezone') or 'Z'}"
+                )
+            except ValueError as exc:
+                raise exceptions.ParseError(
+                    0, f"Invalid ISO 20022 date: {dt.text}"
+                ) from exc
 
         raise exceptions.ParseError(0, "No ISO 20022 date or date-time value found")
 

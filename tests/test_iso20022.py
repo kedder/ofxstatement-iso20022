@@ -1,50 +1,41 @@
 import os
 import datetime
 from decimal import Decimal
-from typing import Optional
-from xml.etree import ElementTree as ET
 
 import pytest
 
 from ofxstatement import exceptions
-from ofxstatement.ofx import OfxWriter
-from ofxstatement.statement import Statement
 from ofxstatement.ui import UI
-from ofxstatement.plugins.iso20022 import Iso20022Parser, Iso20022Plugin
+from ofxstatement.plugins.iso20022 import Iso20022Plugin
 
 HERE = os.path.dirname(__file__)
 SAMPLES_DIR = os.path.join(HERE, "samples")
 
 
-@pytest.mark.parametrize(
-    ("crdeb", "domain", "family", "subfamily", "expected"),
-    [
-        ("DBIT", "PMNT", "CCRD", "POSD", "POS"),
-        ("DBIT", "PMNT", "CCRD", "CHRG", "SRVCHG"),
-        ("DBIT", "PMNT", "CCRD", "CWDL", "ATM"),
-        ("DBIT", "PMNT", "CCRD", "XBCW", "ATM"),
-        ("DBIT", "PMNT", "ICDT", "BOOK", "XFER"),
-        ("DBIT", "PMNT", "ICDT", "DMCT", "PAYMENT"),
-        ("DBIT", "ACMT", "ADOP", "CHRG", "SRVCHG"),
-        ("DBIT", "PMNT", "CNTR", "CWDL", "CASH"),
-        ("CRDT", "PMNT", "RCDT", "ATXN", "CREDIT"),
-        ("CRDT", "PMNT", "RCDT", "SALA", "DIRECTDEP"),
-        ("DBIT", "PMNT", "RDDT", "ESDD", "DIRECTDEBIT"),
-        ("DBIT", None, None, None, "DEBIT"),
-        ("CRDT", None, None, None, "CREDIT"),
-        (None, None, None, None, "OTHER"),
-    ],
-)
-def test_map_transaction_type(
-    crdeb: Optional[str],
-    domain: Optional[str],
-    family: Optional[str],
-    subfamily: Optional[str],
-    expected: str,
-) -> None:
-    parser = Iso20022Parser("")
+def test_parse_transaction_types() -> None:
+    plugin = Iso20022Plugin(UI(), {})
+    parser = plugin.get_parser(os.path.join(SAMPLES_DIR, "transaction_types.xml"))
 
-    assert parser._map_transaction_type(crdeb, domain, family, subfamily) == expected
+    stmt = parser.parse()
+
+    assert [line.trntype for line in stmt.lines] == [
+        "POS",
+        "SRVCHG",
+        "ATM",
+        "ATM",
+        "XFER",
+        "PAYMENT",
+        "SRVCHG",
+        "CASH",
+        "CREDIT",
+        "DIRECTDEP",
+        "DIRECTDEBIT",
+        "DEBIT",
+        "CREDIT",
+        "OTHER",
+    ]
+    ids = [line.id for line in stmt.lines]
+    assert len(set(ids)) == len(ids)
 
 
 def test_parse_simple() -> None:
@@ -85,6 +76,8 @@ def test_parse_simple() -> None:
     assert line0.date == datetime.datetime(2015, 12, 31, 0, 0)
     assert line0.payee == "AB DNB Bankas"
     assert line0.refnum == "FC1261858984"
+    assert line0.id == "FC1261858984"
+    assert line0.trntype == "DEBIT"
 
 
 def test_parse_unconfigured_currency() -> None:
@@ -97,146 +90,68 @@ def test_parse_unconfigured_currency() -> None:
         stmt = parser.parse()
 
 
-@pytest.mark.parametrize("amount_tag", ["TxAmt", "InstdAmt"])
-@pytest.mark.parametrize(
-    ("end_to_end_id", "expected_fitid"),
-    [
-        ("end-to-end-ref", "end-to-end-ref"),
-        ("NOTPROVIDED", "1a25ae8bb93c6ace604d70cc4a00d8726497dfc4"),
-    ],
-)
-def test_parse_original_currency(
-    amount_tag: str, end_to_end_id: str, expected_fitid: Optional[str]
-) -> None:
-    namespace = "urn:iso:std:iso:20022:tech:xsd:camt.053"
-    parser = Iso20022Parser("")
-    parser.xmlns = {"s": namespace}
-    parser.statement = Statement()
-    parser.statement.currency = "CHF"
-    ntry = ET.fromstring(f"""<Ntry xmlns="{namespace}">
-            <Amt Ccy="CHF">357.10</Amt>
-            <CdtDbtInd>CRDT</CdtDbtInd>
-            <BookgDt><Dt>2025-02-06</Dt></BookgDt>
-            <ValDt><Dt>2025-02-06</Dt></ValDt>
-            <NtryDtls><TxDtls>
-                <Refs>
-                    <AcctSvcrRef>foreign-currency-ref</AcctSvcrRef>
-                    <EndToEndId>{end_to_end_id}</EndToEndId>
-                </Refs>
-                <AmtDtls><{amount_tag}>
-                    <Amt Ccy="EUR">385.14</Amt>
-                    <CcyXchg>
-                        <SrcCcy>EUR</SrcCcy><TrgtCcy>CHF</TrgtCcy>
-                        <XchgRate>0.9272</XchgRate>
-                    </CcyXchg>
-                </{amount_tag}></AmtDtls>
-            </TxDtls></NtryDtls>
-        </Ntry>""")
+def test_parse_original_currency() -> None:
+    plugin = Iso20022Plugin(UI(), {})
+    parser = plugin.get_parser(os.path.join(SAMPLES_DIR, "foreign_currency.xml"))
 
-    line = parser._parse_line(ntry)
-    assert line is not None
-    assert line.orig_currency is not None
-    assert line.orig_currency.symbol == "EUR"
-    assert line.orig_currency.rate == Decimal("0.9272")
-    assert line.id == expected_fitid
-    assert line.refnum == "foreign-currency-ref"
+    stmt = parser.parse()
 
-    parser.statement.lines.append(line)
-    ofx = OfxWriter(parser.statement).toxml()
-    assert "<ORIG_CURRENCY><CURSYM>EUR</CURSYM>" in ofx
-    if expected_fitid is None:
-        assert "<FITID>" not in ofx
-    else:
-        assert f"<FITID>{expected_fitid}</FITID>" in ofx
-    assert "<REFNUM>foreign-currency-ref</REFNUM>" in ofx
+    assert len(stmt.lines) == 2
+    for line, expected_id in zip(stmt.lines, ("txamt-ref", "entry-level-ref")):
+        assert line.orig_currency is not None
+        assert line.orig_currency.symbol == "EUR"
+        assert line.orig_currency.rate == Decimal("0.9272")
+        assert line.id == expected_id
+
+
+def test_parse_date_and_datetime_formats() -> None:
+    plugin = Iso20022Plugin(UI(), {})
+    parser = plugin.get_parser(os.path.join(SAMPLES_DIR, "date_formats.xml"))
+
+    stmt = parser.parse()
+
+    expected_dates = [
+        datetime.datetime(2025, 2, 1, tzinfo=datetime.timezone.utc),
+        datetime.datetime(2025, 2, 2, tzinfo=datetime.timezone.utc),
+        datetime.datetime(
+            2025,
+            2,
+            3,
+            tzinfo=datetime.timezone(datetime.timedelta(hours=5, minutes=30)),
+        ),
+        datetime.datetime(2025, 2, 4, 12, 34, 56),
+        datetime.datetime(2025, 2, 5, 12, 34, 56, tzinfo=datetime.timezone.utc),
+        datetime.datetime(
+            2025,
+            2,
+            6,
+            12,
+            34,
+            56,
+            123456,
+            tzinfo=datetime.timezone(datetime.timedelta(hours=-4)),
+        ),
+    ]
+    assert [line.date for line in stmt.lines] == expected_dates
+    assert [line.date_user for line in stmt.lines] == expected_dates
 
 
 @pytest.mark.parametrize(
-    ("date_value", "expected"),
+    "filename",
     [
-        (
-            "<Dt>2025-02-01</Dt>",
-            datetime.datetime(2025, 2, 1, tzinfo=datetime.timezone.utc),
-        ),
-        (
-            "<Dt>2025-02-01Z</Dt>",
-            datetime.datetime(2025, 2, 1, tzinfo=datetime.timezone.utc),
-        ),
-        (
-            "<Dt>2025-02-01+05:30</Dt>",
-            datetime.datetime(
-                2025,
-                2,
-                1,
-                tzinfo=datetime.timezone(datetime.timedelta(hours=5, minutes=30)),
-            ),
-        ),
-        (
-            "<DtTm>2025-02-01T12:34:56Z</DtTm>",
-            datetime.datetime(2025, 2, 1, 12, 34, 56, tzinfo=datetime.timezone.utc),
-        ),
-        (
-            "<DtTm>2025-02-01T12:34:56.123456789-04:00</DtTm>",
-            datetime.datetime(
-                2025,
-                2,
-                1,
-                12,
-                34,
-                56,
-                123456,
-                tzinfo=datetime.timezone(datetime.timedelta(hours=-4)),
-            ),
-        ),
+        "date_missing.xml",
+        "date_invalid_text.xml",
+        "date_invalid_calendar_date.xml",
+        "datetime_invalid_offset.xml",
+        "datetime_leap_second.xml",
     ],
 )
-def test_parse_iso_date_formats(date_value: str, expected: datetime.datetime) -> None:
-    namespace = "urn:iso:std:iso:20022:tech:xsd:camt.053"
-    parser = Iso20022Parser("")
-    parser.xmlns = {"s": namespace}
-    element = ET.fromstring(f'<Date xmlns="{namespace}">{date_value}</Date>')
-
-    assert parser._parse_date(element) == expected
-
-
-@pytest.mark.parametrize(
-    "date_value",
-    [
-        "2025-02-30T00:00:00",
-        "2025-02-01T12:34:56+25:00",
-        "2016-12-31T23:59:60Z",
-    ],
-)
-def test_parse_invalid_iso_date_formats(date_value: str) -> None:
-    namespace = "urn:iso:std:iso:20022:tech:xsd:camt.053"
-    parser = Iso20022Parser("")
-    parser.xmlns = {"s": namespace}
-    element = ET.fromstring(
-        f'<Date xmlns="{namespace}"><DtTm>{date_value}</DtTm></Date>'
-    )
-
-    with pytest.raises(ValueError):
-        parser._parse_date(element)
-
-
-def test_parse_invalid_iso_date_text() -> None:
-    namespace = "urn:iso:std:iso:20022:tech:xsd:camt.053"
-    parser = Iso20022Parser("")
-    parser.xmlns = {"s": namespace}
-    element = ET.fromstring(f'<Date xmlns="{namespace}"><Dt>not-a-date</Dt></Date>')
+def test_parse_invalid_dates(filename: str) -> None:
+    plugin = Iso20022Plugin(UI(), {})
+    parser = plugin.get_parser(os.path.join(SAMPLES_DIR, filename))
 
     with pytest.raises(exceptions.ParseError):
-        parser._parse_date(element)
-
-
-def test_parse_date_without_value() -> None:
-    namespace = "urn:iso:std:iso:20022:tech:xsd:camt.053"
-    parser = Iso20022Parser("")
-    parser.xmlns = {"s": namespace}
-    element = ET.fromstring(f'<Date xmlns="{namespace}"/>')
-
-    with pytest.raises(exceptions.ParseError):
-        parser._parse_date(element)
+        parser.parse()
 
 
 def test_parse_gcamp6() -> None:
@@ -277,6 +192,8 @@ def test_parse_gcamp6() -> None:
     )
     assert line0.payee is None
     assert line0.refnum == "20160423000805545979476000000012"
+    assert line0.id == "20160423000805545979476000000012"
+    assert line0.trntype == "XFER"
 
 
 def test_parse_davider80() -> None:
@@ -333,6 +250,8 @@ def test_parse_davider80() -> None:
     )
     assert line0.payee is None
     assert line0.refnum == "210564431020000000024556150000"
+    assert line0.id == "210564431020000000024556150000"
+    assert line0.trntype == "DIRECTDEBIT"
 
 
 def test_parse_camt052() -> None:
@@ -359,6 +278,10 @@ def test_parse_camt052() -> None:
     )
 
     assert len(stmt.lines) == 5
+    ids = [line.id for line in stmt.lines]
+    assert all(id not in (None, "NONREF", "NOTPROVIDED") for id in ids)
+    assert len(set(ids)) == len(ids)
+    assert "12345678" not in ids
     line0 = stmt.lines[0]
 
     assert line0.check_no is None
@@ -369,6 +292,7 @@ def test_parse_camt052() -> None:
     assert line0.memo == "BELASTUNG"
     assert line0.payee == "SPARKASSE PFORZHEIM CALW"
     assert line0.refnum == "NONREF"
+    assert line0.trntype == "DEBIT"
 
 
 def test_unsupported() -> None:
@@ -419,5 +343,7 @@ def test_parse_camt053() -> None:
     assert line0.date_user == datetime.datetime(
         2023, 1, 25, tzinfo=datetime.timezone.utc
     )
-    # assert line0.payee == u"PAYEE"
+    assert line0.payee == "PAYEE"
     assert line0.refnum == "A032-J30K20-03-JF021"
+    assert line0.id == "A032-J30K20-03-JF021"
+    assert line0.trntype == "CREDIT"

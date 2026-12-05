@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <BkToCstmrStmt>
+    <Stmt>
+      <Acct>
+        <Id><IBAN>CH0000000000000000000</IBAN></Id>
+        <Ccy>CHF</Ccy>
+      </Acct>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="CHF">0</Amt>
+        <Dt><Dt>2025-02-06</Dt></Dt>
+      </Bal>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="CHF">714.20</Amt>
+        <Dt><Dt>2025-02-06</Dt></Dt>
+      </Bal>
+      <Ntry>
+        <Amt Ccy="CHF">357.10</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <BookgDt><Dt>2025-02-06</Dt></BookgDt>
+        <ValDt><Dt>2025-02-06</Dt></ValDt>
+        <AcctSvcrRef>entry-level-ref</AcctSvcrRef>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><AcctSvcrRef>txamt-ref</AcctSvcrRef></Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy="EUR">385.14</Amt>
+                <CcyXchg>
+                  <SrcCcy>EUR</SrcCcy>
+                  <TrgtCcy>CHF</TrgtCcy>
+                  <XchgRate>0.9272</XchgRate>
+                </CcyXchg>
+              </TxAmt>
+            </AmtDtls>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="CHF">357.10</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <BookgDt><Dt>2025-02-06</Dt></BookgDt>
+        <ValDt><Dt>2025-02-06</Dt></ValDt>
+        <AcctSvcrRef>entry-level-ref</AcctSvcrRef>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><AcctSvcrRef>NOTPROVIDED</AcctSvcrRef></Refs>
+            <AmtDtls>
+              <InstdAmt>
+                <Amt Ccy="EUR">385.14</Amt>
+                <CcyXchg>
+                  <SrcCcy>EUR</SrcCcy>
+                  <TrgtCcy>CHF</TrgtCcy>
+                  <XchgRate>0.9272</XchgRate>
+                </CcyXchg>
+              </InstdAmt>
+            </AmtDtls>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>
