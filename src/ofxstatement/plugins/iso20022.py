@@ -203,9 +203,13 @@ class Iso20022Parser(AbstractStatementParser):
         amt = self._parse_amount(amtnode)
         if crdeb == CD_DEBIT:
             amt = -amt
-            payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Cdtr/Nm")
+            payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Cdtr/Pty/Nm")
+            if payee is None:
+                payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Cdtr/Nm")
         else:
-            payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Dbtr/Nm")
+            payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Dbtr/Pty/Nm")
+            if payee is None:
+                payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Dbtr/Nm")
 
         sline.payee = payee.text if payee is not None else None
         sline.amount = amt
@@ -216,11 +220,22 @@ class Iso20022Parser(AbstractStatementParser):
         bookdt = self._find(ntry, "BookgDt")
         sline.date = self._parse_date(bookdt)
 
-        svcref = self._find(ntry, "NtryDtls/TxDtls/Refs/AcctSvcrRef")
-        if svcref is None:
-            svcref = self._find(ntry, "AcctSvcrRef")
-        if svcref is not None:
-            sline.refnum = svcref.text
+        refs = self._find(ntry, "NtryDtls/TxDtls/Refs")
+        svcref = None
+        if refs is not None:
+            end_to_end = self._find(refs, "EndToEndId")
+            instr_id = self._find(refs, "InstrId")
+            acct_ref = self._find(refs, "AcctSvcrRef")
+            for ref in (end_to_end, instr_id, acct_ref):
+                if ref is not None and ref.text:
+                    sline.refnum = ref.text
+                    break
+        if sline.refnum is None:
+            svcref = self._find(ntry, "NtryDtls/TxDtls/Refs/AcctSvcrRef")
+            if svcref is None:
+                svcref = self._find(ntry, "AcctSvcrRef")
+            if svcref is not None:
+                sline.refnum = svcref.text
 
         # Try to find memo from different possible locations
         refinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Strd/CdtrRefInf/Ref")
@@ -234,7 +249,112 @@ class Iso20022Parser(AbstractStatementParser):
         if refinf is not None:
             sline.check_no = refinf.text
             sline.memo = sline.memo or refinf.text
+
+        tx_type = self._find(ntry, "BkTxCd/Domn/Fmly/Cd")
+        subfamily = self._find(ntry, "BkTxCd/Domn/Fmly/SubFmlyCd")
+        domain = self._find(ntry, "BkTxCd/Domn/Cd")
+        family = tx_type.text if tx_type is not None else None
+        subfamily_code = subfamily.text if subfamily is not None else None
+        domain_code = domain.text if domain is not None else None
+
+        sline.trntype = self._map_transaction_type(
+            crdeb, domain_code, family, subfamily_code
+        )
+
+        if sline.memo:
+            if self._is_cash_withdrawal(sline.memo) and sline.trntype != "BANKFEE":
+                sline.trntype = "ATM"
+
+            merchant = self._extract_card_merchant(sline.memo)
+            if merchant:
+                sline.payee = merchant
+
+            if sline.trntype == "BANKFEE":
+                sline.memo = self._normalize_bank_fee_memo(sline.memo)
+
+        # The transaction amount in TxAmt is usually the original currency
+        # amount. Some banks instead provide that value in InstdAmt.
+        orig_amount = self._find(ntry, "NtryDtls/TxDtls/AmtDtls/TxAmt/Amt")
+        if orig_amount is None:
+            orig_amount = self._find(ntry, "NtryDtls/TxDtls/AmtDtls/InstdAmt/Amt")
+        if orig_amount is not None:
+            orig_ccy = orig_amount.get("Ccy")
+            if orig_ccy and orig_ccy != self.statement.currency:
+                sline.origamt = self._parse_amount(orig_amount)
+                sline.origcurrency = orig_ccy
+
         return sline
+
+    def _map_transaction_type(
+        self,
+        crdeb: Optional[str],
+        domain: Optional[str],
+        family: Optional[str],
+        subfamily: Optional[str],
+    ) -> str:
+        if domain == "PMNT" and family == "RCDT" and subfamily == "ATXN":
+            return "CREDIT"
+        if domain == "PMNT" and family == "RCDT":
+            return "CREDIT"
+        if domain == "ACMT" and subfamily == "CHRG":
+            return "BANKFEE"
+        if domain == "CCRD":
+            if subfamily == "CHRG":
+                return "BANKFEE"
+            if subfamily in ("XBCW", "CWDL"):
+                return "ATM"
+            if subfamily == "POSD":
+                return "POS"
+        if domain == "PMNT" and subfamily == "CCRD":
+            return "POS"
+        if domain == "ICDT" and subfamily == "BOOK":
+            return "CHECK"
+        if crdeb == CD_CREDIT:
+            return "CREDIT"
+        return "CHECK"
+
+    def _is_cash_withdrawal(self, memo: str) -> bool:
+        return bool(
+            re.search(
+                r"\b(?:RETRAIT(?:\s+D['’]?\s*ESP[EÈ]CES)?|"
+                r"CASH\s+WITHDRAWAL|WITHDRAWAL)\b",
+                memo,
+                re.IGNORECASE,
+            )
+        )
+
+    def _normalize_bank_fee_memo(self, memo: str) -> str:
+        text = memo.casefold()
+        if re.search(r"\batm\b.*\bfee\b|\bfee\b.*\batm\b", text) or re.search(
+            r"\b(?:cash\s+withdrawal|retrait)\b.*\b(?:fee|charge|frais)\b",
+            text,
+        ):
+            return "ATM Fee"
+        if re.search(
+            r"\b(?:annual|yearly|year|annuel(?:le)?|jahres)\b.*"
+            r"\b(?:card|carte|karte)\b|"
+            r"\b(?:card|carte|karte)\b.*"
+            r"\b(?:annual|yearly|year|annuel(?:le)?|jahres)\b",
+            text,
+        ):
+            return "Annual Card Fee"
+        return memo
+
+    def _extract_card_merchant(self, memo: str) -> Optional[str]:
+        patterns = (
+            r"\b(?:CART[E]?|CARD|KART[E]?|POS)\b.*?\b([A-Z][A-Z0-9 .,&/-]+)\s*$",
+            r"(?:PURCHASE|ACHAT|KAUF|PAYMENT)[^\n]*?[|;]\s*([A-Z][A-Z0-9 .,&/-]+)\s*$",
+        )
+        for pattern in patterns:
+            match = re.search(pattern, memo.strip(), re.IGNORECASE)
+            if match:
+                merchant = re.sub(r"\s{2,}", " ", match.group(1)).strip(" |;,")
+                merchant = re.sub(
+                    r"^NO\s+X{2,}\s*\d+\s*", "", merchant, flags=re.IGNORECASE
+                )
+                if merchant:
+                    return merchant
+        return None
 
     def _parse_date(self, dtnode: Optional[ET.Element]) -> Optional[datetime.datetime]:
         if dtnode is None:
