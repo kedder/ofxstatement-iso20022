@@ -1,16 +1,50 @@
 import os
 import datetime
 from decimal import Decimal
+from typing import Optional
 
 import pytest
 
 from ofxstatement import exceptions
 from ofxstatement.ui import UI
-from ofxstatement.plugins.iso20022 import Iso20022Plugin
+from ofxstatement.plugins.iso20022 import Iso20022Parser, Iso20022Plugin
 
 
 HERE = os.path.dirname(__file__)
 SAMPLES_DIR = os.path.join(HERE, "samples")
+
+
+@pytest.mark.parametrize(
+    ("crdeb", "domain", "family", "subfamily", "expected"),
+    [
+        ("DBIT", "PMNT", "CCRD", "POSD", "POS"),
+        ("DBIT", "PMNT", "CCRD", "CHRG", "SRVCHG"),
+        ("DBIT", "PMNT", "CCRD", "CWDL", "ATM"),
+        ("DBIT", "PMNT", "CCRD", "XBCW", "ATM"),
+        ("DBIT", "PMNT", "ICDT", "BOOK", "XFER"),
+        ("DBIT", "PMNT", "ICDT", "DMCT", "PAYMENT"),
+        ("DBIT", "ACMT", "ADOP", "CHRG", "SRVCHG"),
+        ("DBIT", "PMNT", "CNTR", "CWDL", "CASH"),
+        ("CRDT", "PMNT", "RCDT", "ATXN", "CREDIT"),
+        ("CRDT", "PMNT", "RCDT", "SALA", "DIRECTDEP"),
+        ("DBIT", "PMNT", "RDDT", "ESDD", "DIRECTDEBIT"),
+        ("DBIT", None, None, None, "DEBIT"),
+        ("CRDT", None, None, None, "CREDIT"),
+        (None, None, None, None, "OTHER"),
+    ],
+)
+def test_map_transaction_type(
+    crdeb: Optional[str],
+    domain: Optional[str],
+    family: Optional[str],
+    subfamily: Optional[str],
+    expected: str,
+) -> None:
+    parser = Iso20022Parser("")
+
+    assert (
+        parser._map_transaction_type(crdeb, domain, family, subfamily) == expected
+    )
 
 
 def test_parse_simple() -> None:

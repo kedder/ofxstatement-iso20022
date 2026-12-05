@@ -270,26 +270,51 @@ class Iso20022Parser(AbstractStatementParser):
         family: Optional[str],
         subfamily: Optional[str],
     ) -> str:
-        if domain == "PMNT" and family == "RCDT" and subfamily == "ATXN":
-            return "CREDIT"
-        if domain == "PMNT" and family == "RCDT":
-            return "CREDIT"
-        if domain == "ACMT" and subfamily == "CHRG":
-            return "BANKFEE"
-        if domain == "CCRD":
-            if subfamily == "CHRG":
-                return "BANKFEE"
-            if subfamily in ("XBCW", "CWDL"):
-                return "ATM"
-            if subfamily == "POSD":
-                return "POS"
-        if domain == "PMNT" and subfamily == "CCRD":
-            return "POS"
-        if domain == "ICDT" and subfamily == "BOOK":
-            return "CHECK"
+        if subfamily in ("CHRG", "BKFE", "OVCH") and family in (
+            "ADOP",
+            "CCRD",
+            "MCRD",
+            "MDOP",
+        ):
+            return "SRVCHG"
+        if subfamily in ("COMM", "COME", "COMI", "COMT", "TRFE"):
+            return "FEE"
+
+        if domain == "PMNT":
+            if family in ("CCRD", "MCRD"):
+                if subfamily in ("POSC", "POSD", "POSP", "SMRT"):
+                    return "POS"
+                if subfamily in ("CWDL", "XBCW"):
+                    return "ATM"
+            if family == "CNTR":
+                if subfamily == "CWDL":
+                    return "CASH"
+                if subfamily in ("CDPT", "DPST"):
+                    return "DEP"
+            if family in ("ICDT", "IRCT"):
+                if subfamily in ("ACCT", "BOOK", "AUTT", "BACT", "ICCT", "OWNI", "OWNE"):
+                    return "XFER"
+                if subfamily == "STDO":
+                    return "REPEATPMT"
+                return "PAYMENT" if crdeb == CD_DEBIT else "CREDIT"
+            if family in ("RCDT", "RRCT"):
+                if subfamily in ("ACCT", "BOOK", "AUTT", "BACT", "ICCT", "OWNI", "OWNE"):
+                    return "XFER"
+                if subfamily in ("ACDT", "SALA") and crdeb == CD_CREDIT:
+                    return "DIRECTDEP"
+                return "CREDIT" if crdeb == CD_CREDIT else "DEBIT"
+            if family in ("IDDT", "RDDT") and crdeb == CD_DEBIT:
+                return "DIRECTDEBIT"
+            if family == "ICHQ" and crdeb == CD_DEBIT:
+                return "CHECK"
+            if family == "RCHQ" and crdeb == CD_CREDIT:
+                return "DEP"
+
         if crdeb == CD_CREDIT:
             return "CREDIT"
-        return "CHECK"
+        if crdeb == CD_DEBIT:
+            return "DEBIT"
+        return "OTHER"
 
     def _parse_date(self, dtnode: Optional[ET.Element]) -> Optional[datetime.datetime]:
         if dtnode is None:
