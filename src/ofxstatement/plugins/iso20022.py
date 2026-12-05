@@ -30,10 +30,7 @@ class Iso20022Plugin(Plugin):
     def get_parser(self, filename: str) -> "Iso20022Parser":
         default_ccy = self.settings.get("currency")
         default_iban = self.settings.get("iban")
-        new_refnum = self.settings.get("new_refnum", False)
-        parser = Iso20022Parser(
-            filename, currency=default_ccy, iban=default_iban, new_refnum=new_refnum
-        )
+        parser = Iso20022Parser(filename, currency=default_ccy, iban=default_iban)
         return parser
 
 
@@ -42,16 +39,11 @@ class Iso20022Parser(AbstractStatementParser):
     xmlns: Dict[str, str]
 
     def __init__(
-        self,
-        filename: str,
-        currency: Optional[str] = None,
-        iban: Optional[str] = None,
-        new_refnum: bool = False,
+        self, filename: str, currency: Optional[str] = None, iban: Optional[str] = None
     ):
         self.filename = filename
         self.currency = currency
         self.iban = iban
-        self.new_refnum = new_refnum
 
     def parse(self) -> Statement:
         """Main entry point for parsers"""
@@ -233,14 +225,6 @@ class Iso20022Parser(AbstractStatementParser):
             svcref = self._find(ntry, "AcctSvcrRef")
         if svcref is not None:
             sline.refnum = svcref.text
-        if self.new_refnum:
-            end_to_end = self._find(ntry, "NtryDtls/TxDtls/Refs/EndToEndId")
-            if end_to_end is not None:
-                sline.refnum = end_to_end.text
-            else:
-                instr_id = self._find(ntry, "NtryDtls/TxDtls/Refs/InstrId")
-                if instr_id is not None:
-                    sline.refnum = instr_id.text
 
         # Try to find memo from different possible locations
         refinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Strd/CdtrRefInf/Ref")
