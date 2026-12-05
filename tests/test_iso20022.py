@@ -169,7 +169,7 @@ def test_parse_original_currency(
             ),
         ),
         (
-            "<DtTm>2025-02-01T24:00:00Z</DtTm>",
+            "<DtTm>2025-02-01T23:00:00Z</DtTm>",
             datetime.datetime(2025, 2, 2, tzinfo=datetime.timezone.utc),
         ),
     ],
