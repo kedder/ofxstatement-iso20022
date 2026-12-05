@@ -90,7 +90,53 @@ def test_parse_unconfigured_currency() -> None:
         stmt = parser.parse()
 
 
-def test_parse_original_currency() -> None:
+def test_parse_original_currency_real() -> None:
+    plugin = Iso20022Plugin(UI(), {})
+    parser = plugin.get_parser(
+        os.path.join(SAMPLES_DIR, "camt053_pruned_anonymized.xml")
+    )
+
+    stmt = parser.parse()
+
+    assert len(stmt.lines) == 13
+    assert [line.trntype for line in stmt.lines] == [
+        "DEBIT",
+        "DEBIT",
+        "DEBIT",
+        "CREDIT",
+        "DEBIT",
+        "DEBIT",
+        "DEBIT",
+        "DEBIT",
+        "PAYMENT",
+        "DEBIT",
+        "PAYMENT",
+        "DEBIT",
+        "DEBIT",
+    ]
+    foreign_currency_lines = [
+        line for line in stmt.lines if line.orig_currency is not None
+    ]
+    assert len(foreign_currency_lines) == 1
+
+    line = foreign_currency_lines[0]
+    assert line.orig_currency is not None
+    assert line.orig_currency.symbol == "EUR"
+    assert line.orig_currency.rate == Decimal("0.9272")
+    assert line.amount == Decimal("357.10")
+    assert line.date == datetime.datetime(2025, 2, 6, tzinfo=datetime.timezone.utc)
+    assert line.date_user == datetime.datetime(
+        2025, 2, 6, tzinfo=datetime.timezone.utc
+    )
+    assert line.memo == "Sample transaction detail 004"
+    assert line.payee == "Sample entity 002"
+    assert line.refnum == "SAMPLE-ACCTSVCRREF-0008"
+    assert line.check_no is None
+    assert line.trntype == "CREDIT"
+    assert line.id == "SAMPLE-ACCTSVCRREF-0008"
+
+
+def test_parse_original_currency_fake() -> None:
     plugin = Iso20022Plugin(UI(), {})
     parser = plugin.get_parser(os.path.join(SAMPLES_DIR, "foreign_currency.xml"))
 
