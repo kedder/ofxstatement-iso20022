@@ -95,7 +95,16 @@ def test_parse_unconfigured_currency() -> None:
 
 
 @pytest.mark.parametrize("amount_tag", ["TxAmt", "InstdAmt"])
-def test_parse_original_currency(amount_tag: str) -> None:
+@pytest.mark.parametrize(
+    ("end_to_end_id", "expected_fitid"),
+    [
+        ("end-to-end-ref", "end-to-end-ref"),
+        ("NOTPROVIDED", None),
+    ],
+)
+def test_parse_original_currency(
+    amount_tag: str, end_to_end_id: str, expected_fitid: Optional[str]
+) -> None:
     namespace = "urn:iso:std:iso:20022:tech:xsd:camt.053"
     parser = Iso20022Parser("")
     parser.xmlns = {"s": namespace}
@@ -108,7 +117,10 @@ def test_parse_original_currency(amount_tag: str) -> None:
             <BookgDt><Dt>2025-02-06</Dt></BookgDt>
             <ValDt><Dt>2025-02-06</Dt></ValDt>
             <NtryDtls><TxDtls>
-                <Refs><AcctSvcrRef>foreign-currency-ref</AcctSvcrRef></Refs>
+                <Refs>
+                    <AcctSvcrRef>foreign-currency-ref</AcctSvcrRef>
+                    <EndToEndId>{end_to_end_id}</EndToEndId>
+                </Refs>
                 <AmtDtls><{amount_tag}>
                     <Amt Ccy="EUR">385.14</Amt>
                     <CcyXchg>
@@ -125,10 +137,17 @@ def test_parse_original_currency(amount_tag: str) -> None:
     assert line.orig_currency is not None
     assert line.orig_currency.symbol == "EUR"
     assert line.orig_currency.rate == Decimal("0.9272")
+    assert line.id == expected_fitid
+    assert line.refnum == "foreign-currency-ref"
 
     parser.statement.lines.append(line)
     ofx = OfxWriter(parser.statement).toxml()
     assert "<ORIG_CURRENCY><CURSYM>EUR</CURSYM>" in ofx
+    if expected_fitid is None:
+        assert "<FITID>" not in ofx
+    else:
+        assert f"<FITID>{expected_fitid}</FITID>" in ofx
+    assert "<REFNUM>foreign-currency-ref</REFNUM>" in ofx
 
 
 def test_parse_gcamp6() -> None:

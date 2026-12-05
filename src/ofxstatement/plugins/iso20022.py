@@ -226,6 +226,14 @@ class Iso20022Parser(AbstractStatementParser):
         if svcref is not None:
             sline.refnum = svcref.text
 
+        end_to_end_id = self._find(ntry, "NtryDtls/TxDtls/Refs/EndToEndId")
+        if (
+            end_to_end_id is not None
+            and end_to_end_id.text
+            and end_to_end_id.text != "NOTPROVIDED"
+        ):
+            sline.id = end_to_end_id.text
+
         # Try to find memo from different possible locations
         refinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Strd/CdtrRefInf/Ref")
         rmtinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Ustrd")
@@ -302,13 +310,29 @@ class Iso20022Parser(AbstractStatementParser):
                 if subfamily in ("CDPT", "DPST"):
                     return "DEP"
             if family in ("ICDT", "IRCT"):
-                if subfamily in ("ACCT", "BOOK", "AUTT", "BACT", "ICCT", "OWNI", "OWNE"):
+                if subfamily in (
+                    "ACCT",
+                    "BOOK",
+                    "AUTT",
+                    "BACT",
+                    "ICCT",
+                    "OWNI",
+                    "OWNE",
+                ):
                     return "XFER"
                 if subfamily == "STDO":
                     return "REPEATPMT"
                 return "PAYMENT" if crdeb == CD_DEBIT else "CREDIT"
             if family in ("RCDT", "RRCT"):
-                if subfamily in ("ACCT", "BOOK", "AUTT", "BACT", "ICCT", "OWNI", "OWNE"):
+                if subfamily in (
+                    "ACCT",
+                    "BOOK",
+                    "AUTT",
+                    "BACT",
+                    "ICCT",
+                    "OWNI",
+                    "OWNE",
+                ):
                     return "XFER"
                 if subfamily in ("ACDT", "SALA") and crdeb == CD_CREDIT:
                     return "DIRECTDEP"
