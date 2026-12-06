@@ -11,9 +11,9 @@ Plugin supports the following configuration options:
   currency will be included in OFX files.
 * `iban`: Account IBAN. In case the IBAN is not specified in the ISO20022 statement, you need to specify this option.
 
-Currently implementation is very trivial and naive. If it doesn't work for
-you, feel free to improve it or file a bug on github with sample (anonymized)
-state file.
+Banks vary in how they fill in ISO-20022 statements. If your statement isn't
+converted correctly, please file an issue on GitHub with an anonymized sample
+statement, or send a pull request.
 
 ## Development
 
