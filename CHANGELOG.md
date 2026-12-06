@@ -21,3 +21,4 @@
   is now included in the distribution.
 - The source distribution now includes the changelog, license, ISO 20022
   schema and test samples, so the tests can be run from it.
+- Development status raised from Alpha to Beta.
