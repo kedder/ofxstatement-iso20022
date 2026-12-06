@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1 (unreleased)
+
+
+- Nothing changed yet.
+
+
 ## 0.9.0 (2026-12-06)
 
 - Python 3.11 or newer is now required (#27)
