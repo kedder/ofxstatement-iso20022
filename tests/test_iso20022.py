@@ -54,13 +54,9 @@ def test_parse_simple() -> None:
     assert stmt.currency == "EUR"
     assert stmt.bank_id == "AGBLLT2XXXX"
     assert stmt.end_balance == Decimal("125.52")
-    assert stmt.end_date == datetime.datetime(
-        2015, 12, 31, tzinfo=datetime.timezone.utc
-    )
+    assert stmt.end_date == datetime.datetime(2015, 12, 31)
     assert stmt.start_balance == Decimal("306.53")
-    assert stmt.start_date == datetime.datetime(
-        2015, 12, 1, tzinfo=datetime.timezone.utc
-    )
+    assert stmt.start_date == datetime.datetime(2015, 12, 1)
 
     assert len(stmt.lines) == 4
 
@@ -70,9 +66,7 @@ def test_parse_simple() -> None:
 
     assert line0.amount == Decimal("-0.29")
     assert line0.memo == "Sąskaitos aptarnavimo mokestis"
-    assert line0.date_user == datetime.datetime(
-        2016, 1, 1, tzinfo=datetime.timezone.utc
-    )
+    assert line0.date_user == datetime.datetime(2016, 1, 1)
     assert line0.date == datetime.datetime(2015, 12, 31, 0, 0)
     assert line0.payee == "AB DNB Bankas"
     assert line0.refnum == "FC1261858984"
@@ -100,19 +94,19 @@ def test_parse_camt053_pruned_anonymized() -> None:
 
     assert len(stmt.lines) == 13
     assert [(line.trntype, line.id, line.payee) for line in stmt.lines] == [
-        ("DEBIT", "SAMPLE-ACCTSVCRREF-0002", None),
-        ("DEBIT", "SAMPLE-ACCTSVCRREF-0004", None),
-        ("DEBIT", "SAMPLE-ACCTSVCRREF-0006", None),
+        ("POS", "SAMPLE-ACCTSVCRREF-0002", None),
+        ("POS", "SAMPLE-ACCTSVCRREF-0004", None),
+        ("POS", "SAMPLE-ACCTSVCRREF-0006", None),
         ("CREDIT", "SAMPLE-ACCTSVCRREF-0008", "Sample entity 002"),
-        ("DEBIT", "SAMPLE-ACCTSVCRREF-0010", None),
-        ("DEBIT", "SAMPLE-ACCTSVCRREF-0012", None),
-        ("DEBIT", "SAMPLE-ACCTSVCRREF-0014", None),
-        ("DEBIT", "SAMPLE-ACCTSVCRREF-0016", None),
-        ("PAYMENT", "SAMPLE-ACCTSVCRREF-0018", "Sample entity 004"),
-        ("DEBIT", "SAMPLE-ACCTSVCRREF-0020", None),
-        ("PAYMENT", "SAMPLE-ACCTSVCRREF-0022", "Sample entity 005"),
-        ("DEBIT", "SAMPLE-ACCTSVCRREF-0024", None),
-        ("DEBIT", "SAMPLE-ACCTSVCRREF-0026", None),
+        ("ATM", "SAMPLE-ACCTSVCRREF-0010", None),
+        ("POS", "SAMPLE-ACCTSVCRREF-0012", None),
+        ("POS", "SAMPLE-ACCTSVCRREF-0014", None),
+        ("POS", "SAMPLE-ACCTSVCRREF-0016", None),
+        ("XFER", "SAMPLE-ACCTSVCRREF-0018", "Sample entity 004"),
+        ("POS", "SAMPLE-ACCTSVCRREF-0020", None),
+        ("XFER", "SAMPLE-ACCTSVCRREF-0022", "Sample entity 005"),
+        ("POS", "SAMPLE-ACCTSVCRREF-0024", None),
+        ("POS", "SAMPLE-ACCTSVCRREF-0026", None),
     ]
     foreign_currency_lines = [
         line for line in stmt.lines if line.orig_currency is not None
@@ -124,8 +118,8 @@ def test_parse_camt053_pruned_anonymized() -> None:
     assert line.orig_currency.symbol == "EUR"
     assert line.orig_currency.rate == Decimal("0.9272")
     assert line.amount == Decimal("357.10")
-    assert line.date == datetime.datetime(2025, 2, 6, tzinfo=datetime.timezone.utc)
-    assert line.date_user == datetime.datetime(2025, 2, 6, tzinfo=datetime.timezone.utc)
+    assert line.date == datetime.datetime(2025, 2, 6)
+    assert line.date_user == datetime.datetime(2025, 2, 6)
     assert line.memo == "Sample transaction detail 004"
     assert line.payee == "Sample entity 002"
     assert line.refnum == "SAMPLE-ACCTSVCRREF-0008"
@@ -142,12 +136,25 @@ def test_parse_original_currency_fake() -> None:
 
     assert len(stmt.lines) == 2
     for line, expected_id in zip(
-        stmt.lines, ("txamt-ref", "1a25ae8bb93c6ace604d70cc4a00d8726497dfc4")
+        stmt.lines, ("txamt-ref", "entry-level-ref")
     ):
         assert line.orig_currency is not None
         assert line.orig_currency.symbol == "EUR"
         assert line.orig_currency.rate == Decimal("0.9272")
         assert line.id == expected_id
+
+
+def test_transaction_reference_falls_back_to_entry_reference() -> None:
+    plugin = Iso20022Plugin(UI(), {})
+    parser = plugin.get_parser(
+        os.path.join(SAMPLES_DIR, "transaction_reference_fallback.xml")
+    )
+
+    stmt = parser.parse()
+
+    assert [(line.id, line.refnum) for line in stmt.lines] == [
+        ("entry-level-ref", "entry-level-ref")
+    ]
 
 
 def test_parse_date_and_datetime_formats() -> None:
@@ -157,14 +164,9 @@ def test_parse_date_and_datetime_formats() -> None:
     stmt = parser.parse()
 
     expected_dates = [
-        datetime.datetime(2025, 2, 1, tzinfo=datetime.timezone.utc),
-        datetime.datetime(2025, 2, 2, tzinfo=datetime.timezone.utc),
-        datetime.datetime(
-            2025,
-            2,
-            3,
-            tzinfo=datetime.timezone(datetime.timedelta(hours=5, minutes=30)),
-        ),
+        datetime.datetime(2025, 2, 1),
+        datetime.datetime(2025, 2, 2),
+        datetime.datetime(2025, 2, 3),
         datetime.datetime(2025, 2, 4, 12, 34, 56),
         datetime.datetime(2025, 2, 5, 12, 34, 56, tzinfo=datetime.timezone.utc),
         datetime.datetime(
@@ -180,6 +182,10 @@ def test_parse_date_and_datetime_formats() -> None:
     ]
     assert [line.date for line in stmt.lines] == expected_dates
     assert [line.date_user for line in stmt.lines] == expected_dates
+    assert stmt.lines[2].date is not None
+    assert stmt.lines[2].date.tzinfo is None
+    assert stmt.lines[5].date is not None
+    assert stmt.lines[5].date.utcoffset() == datetime.timedelta(hours=-4)
 
 
 @pytest.mark.parametrize(
@@ -218,11 +224,9 @@ def test_parse_gcamp6() -> None:
 
     assert stmt.bank_id is None
     assert stmt.end_balance == Decimal("10000.0")
-    assert stmt.end_date == datetime.datetime(2017, 1, 31, tzinfo=datetime.timezone.utc)
+    assert stmt.end_date == datetime.datetime(2017, 1, 31)
     assert stmt.start_balance == Decimal("0.0")
-    assert stmt.start_date == datetime.datetime(
-        2015, 12, 31, tzinfo=datetime.timezone.utc
-    )
+    assert stmt.start_date == datetime.datetime(2015, 12, 31)
 
     assert len(stmt.lines) == 5
 
@@ -232,10 +236,8 @@ def test_parse_gcamp6() -> None:
 
     assert line0.amount == Decimal("10000.0")
     assert line0.memo == "Account Transfer"
-    assert line0.date == datetime.datetime(2016, 4, 23, tzinfo=datetime.timezone.utc)
-    assert line0.date_user == datetime.datetime(
-        2016, 4, 23, tzinfo=datetime.timezone.utc
-    )
+    assert line0.date == datetime.datetime(2016, 4, 23)
+    assert line0.date_user == datetime.datetime(2016, 4, 23)
     assert line0.payee is None
     assert line0.refnum == "20160423000805545979476000000012"
     assert line0.id == "20160423000805545979476000000012"
@@ -260,19 +262,9 @@ def test_parse_davider80() -> None:
 
     assert stmt.bank_id == "Raiffeisen"
     assert stmt.end_balance == Decimal("5753.46")
-    assert stmt.end_date == datetime.datetime(
-        2017,
-        4,
-        11,
-        tzinfo=datetime.timezone(datetime.timedelta(hours=2)),
-    )
+    assert stmt.end_date == datetime.datetime(2017, 4, 11)
     assert stmt.start_balance == Decimal("9433.31")
-    assert stmt.start_date == datetime.datetime(
-        2017,
-        4,
-        1,
-        tzinfo=datetime.timezone(datetime.timedelta(hours=2)),
-    )
+    assert stmt.start_date == datetime.datetime(2017, 4, 1)
 
     assert len(stmt.lines) == 16
 
@@ -282,18 +274,8 @@ def test_parse_davider80() -> None:
 
     assert line0.amount == Decimal("-905.3")
     assert line0.memo == "Sistema di addebitamento diretto xxxxxxxxxxxxxxxxxxxxxx AG"
-    assert line0.date_user == datetime.datetime(
-        2017,
-        4,
-        3,
-        tzinfo=datetime.timezone(datetime.timedelta(hours=2)),
-    )
-    assert line0.date == datetime.datetime(
-        2017,
-        4,
-        1,
-        tzinfo=datetime.timezone(datetime.timedelta(hours=2)),
-    )
+    assert line0.date_user == datetime.datetime(2017, 4, 3)
+    assert line0.date == datetime.datetime(2017, 4, 1)
     assert line0.payee is None
     assert line0.refnum == "210564431020000000024556150000"
     assert line0.id == "210564431020000000024556150000"
@@ -317,11 +299,9 @@ def test_parse_camt052() -> None:
     assert stmt.bank_id == "PZHSDE66XXX"
     assert stmt.currency == "EUR"
     assert stmt.end_balance == Decimal("16.95")
-    assert stmt.end_date == datetime.datetime(2021, 2, 5, tzinfo=datetime.timezone.utc)
+    assert stmt.end_date == datetime.datetime(2021, 2, 5)
     assert stmt.start_balance == Decimal("268.35")
-    assert stmt.start_date == datetime.datetime(
-        2021, 2, 4, tzinfo=datetime.timezone.utc
-    )
+    assert stmt.start_date == datetime.datetime(2021, 2, 4)
 
     assert len(stmt.lines) == 5
     ids = [line.id for line in stmt.lines]
@@ -331,10 +311,8 @@ def test_parse_camt052() -> None:
     line0 = stmt.lines[0]
 
     assert line0.check_no is None
-    assert line0.date == datetime.datetime(2021, 2, 5, tzinfo=datetime.timezone.utc)
-    assert line0.date_user == datetime.datetime(
-        2021, 2, 5, tzinfo=datetime.timezone.utc
-    )
+    assert line0.date == datetime.datetime(2021, 2, 5)
+    assert line0.date_user == datetime.datetime(2021, 2, 5)
     assert line0.memo == "BELASTUNG"
     assert line0.payee == "SPARKASSE PFORZHEIM CALW"
     assert line0.refnum == None
@@ -371,11 +349,9 @@ def test_parse_camt053() -> None:
     assert stmt.currency == "CHF"
     assert stmt.bank_id == "SAMPLEBANK222"
     assert stmt.end_balance == Decimal("2116.31")
-    assert stmt.end_date == datetime.datetime(2023, 1, 25, tzinfo=datetime.timezone.utc)
+    assert stmt.end_date == datetime.datetime(2023, 1, 25)
     assert stmt.start_balance == Decimal("832.01")
-    assert stmt.start_date == datetime.datetime(
-        2023, 1, 25, tzinfo=datetime.timezone.utc
-    )
+    assert stmt.start_date == datetime.datetime(2023, 1, 25)
 
     assert len(stmt.lines) == 1
 
@@ -385,10 +361,8 @@ def test_parse_camt053() -> None:
 
     assert line0.amount == Decimal("1284.30")
     assert line0.memo == "PAYMENT INFO"
-    assert line0.date == datetime.datetime(2023, 1, 25, tzinfo=datetime.timezone.utc)
-    assert line0.date_user == datetime.datetime(
-        2023, 1, 25, tzinfo=datetime.timezone.utc
-    )
+    assert line0.date == datetime.datetime(2023, 1, 25)
+    assert line0.date_user == datetime.datetime(2023, 1, 25)
     assert line0.payee == "PAYEE"
     assert line0.refnum == "A032-J30K20-03-JF021"
     assert line0.id == "A032-J30K20-03-JF021"

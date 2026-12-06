@@ -82,7 +82,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>CCRD</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0001</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>POSD</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -116,7 +116,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>CCRD</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0002</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>POSD</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -150,7 +150,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>CCRD</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0003</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>POSD</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -185,7 +185,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>RCDT</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0004</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>ATXN</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -220,7 +220,7 @@
                 <ns0:Cd>PMNT</ns0:Cd>
                 <ns0:Fmly>
                   <ns0:Cd>RCDT</ns0:Cd>
-                  <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0005</ns0:SubFmlyCd>
+                  <ns0:SubFmlyCd>ATXN</ns0:SubFmlyCd>
                 </ns0:Fmly>
               </ns0:Domn>
             </ns0:BkTxCd>
@@ -293,7 +293,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>CCRD</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0006</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>CWDL</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -327,7 +327,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>CCRD</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0007</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>POSD</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -361,7 +361,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>CCRD</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0008</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>POSD</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -395,7 +395,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>CCRD</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0009</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>POSD</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -429,7 +429,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>ICDT</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0010</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>BOOK</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -447,7 +447,7 @@
                 <ns0:Cd>PMNT</ns0:Cd>
                 <ns0:Fmly>
                   <ns0:Cd>ICDT</ns0:Cd>
-                  <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0011</ns0:SubFmlyCd>
+                  <ns0:SubFmlyCd>BOOK</ns0:SubFmlyCd>
                 </ns0:Fmly>
               </ns0:Domn>
             </ns0:BkTxCd>
@@ -491,7 +491,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>CCRD</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0012</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>POSD</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -525,7 +525,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>ICDT</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0013</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>BOOK</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -543,7 +543,7 @@
                 <ns0:Cd>PMNT</ns0:Cd>
                 <ns0:Fmly>
                   <ns0:Cd>ICDT</ns0:Cd>
-                  <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0014</ns0:SubFmlyCd>
+                  <ns0:SubFmlyCd>BOOK</ns0:SubFmlyCd>
                 </ns0:Fmly>
               </ns0:Domn>
             </ns0:BkTxCd>
@@ -587,7 +587,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>CCRD</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0015</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>POSD</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>
@@ -621,7 +621,7 @@
             <ns0:Cd>PMNT</ns0:Cd>
             <ns0:Fmly>
               <ns0:Cd>CCRD</ns0:Cd>
-              <ns0:SubFmlyCd>SAMPLE-SUBFMLYCD-0016</ns0:SubFmlyCd>
+              <ns0:SubFmlyCd>POSD</ns0:SubFmlyCd>
             </ns0:Fmly>
           </ns0:Domn>
         </ns0:BkTxCd>

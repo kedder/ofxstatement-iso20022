@@ -229,15 +229,12 @@ class Iso20022Parser(AbstractStatementParser):
         bookdt = self._find(ntry, "BookgDt")
         sline.date = self._parse_date(bookdt)
 
-        svcref = self._find(ntry, "NtryDtls/TxDtls/Refs/AcctSvcrRef")
-        if svcref is None:
-            svcref = self._find(ntry, "AcctSvcrRef")
-        if svcref is not None:
-            sline.refnum = (
-                svcref.text
-                if svcref.text not in ("", "NOTPROVIDED", "NONREF")
-                else None
-            )
+        for path in ("NtryDtls/TxDtls/Refs/AcctSvcrRef", "AcctSvcrRef"):
+            svcref = self._find(ntry, path)
+            refnum = svcref.text.strip() if svcref is not None and svcref.text else None
+            if refnum and refnum not in ("NOTPROVIDED", "NONREF"):
+                sline.refnum = refnum
+                break
 
         # Try to find memo from different possible locations
         refinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Strd/CdtrRefInf/Ref")
@@ -286,12 +283,11 @@ class Iso20022Parser(AbstractStatementParser):
         if sline.refnum:
             sline.id = sline.refnum
         else:
-            try:
-                sline.id = generate_unique_transaction_id(sline, seen_ids)
-            except AssertionError as exc:
+            if sline.date is None:
                 raise exceptions.ParseError(
                     0, "Transaction date is missing, cannot generate unique ID"
-                ) from exc
+                )
+            sline.id = generate_unique_transaction_id(sline, seen_ids)
         if sline.id:
             seen_ids.add(sline.id)
         return sline
@@ -387,10 +383,7 @@ class Iso20022Parser(AbstractStatementParser):
             if date_match is None:
                 raise exceptions.ParseError(0, f"Invalid ISO 20022 date: {dt.text}")
             try:
-                return datetime.datetime.fromisoformat(
-                    f"{date_match.group('date')}T00:00:00"
-                    f"{date_match.group('timezone') or 'Z'}"
-                )
+                return datetime.datetime.fromisoformat(date_match.group("date"))
             except ValueError as exc:
                 raise exceptions.ParseError(
                     0, f"Invalid ISO 20022 date: {dt.text}"
