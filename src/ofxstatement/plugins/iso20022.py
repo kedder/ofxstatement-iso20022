@@ -8,7 +8,12 @@ from typing import Dict, List, Optional
 from ofxstatement import exceptions
 from ofxstatement.parser import AbstractStatementParser
 from ofxstatement.plugin import Plugin
-from ofxstatement.statement import Statement, StatementLine
+from ofxstatement.statement import (
+    Currency,
+    Statement,
+    StatementLine,
+    generate_unique_transaction_id,
+)
 
 # ISO20022_NAMESPACE_ROOT = "urn:iso:std:iso:20022"
 CAMT052_NAMESPACE_ROOT = "urn:iso:std:iso:20022:tech:xsd:camt.052"
@@ -181,13 +186,16 @@ class Iso20022Parser(AbstractStatementParser):
 
     def _parse_lines(self, tree: ET.ElementTree) -> None:
         stmt = self._get_statement_el(tree)
+        seen_ids: set[str] = set()
 
         for ntry in self._findall(stmt, "Ntry"):
-            sline = self._parse_line(ntry)
+            sline = self._parse_line(ntry, seen_ids)
             if sline is not None:
                 self.statement.lines.append(sline)
 
-    def _parse_line(self, ntry: ET.Element) -> Optional[StatementLine]:
+    def _parse_line(
+        self, ntry: ET.Element, seen_ids: set[str]
+    ) -> Optional[StatementLine]:
         sline = StatementLine()
 
         crdeb = self._findstrict(ntry, "CdtDbtInd").text
@@ -201,11 +209,16 @@ class Iso20022Parser(AbstractStatementParser):
             return None
 
         amt = self._parse_amount(amtnode)
+        # Only the first TxDtls in an entry is currently processed.
         if crdeb == CD_DEBIT:
             amt = -amt
-            payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Cdtr/Nm")
+            payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Cdtr/Pty/Nm")
+            if payee is None:
+                payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Cdtr/Nm")
         else:
-            payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Dbtr/Nm")
+            payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Dbtr/Pty/Nm")
+            if payee is None:
+                payee = self._find(ntry, "NtryDtls/TxDtls/RltdPties/Dbtr/Nm")
 
         sline.payee = payee.text if payee is not None else None
         sline.amount = amt
@@ -216,11 +229,12 @@ class Iso20022Parser(AbstractStatementParser):
         bookdt = self._find(ntry, "BookgDt")
         sline.date = self._parse_date(bookdt)
 
-        svcref = self._find(ntry, "NtryDtls/TxDtls/Refs/AcctSvcrRef")
-        if svcref is None:
-            svcref = self._find(ntry, "AcctSvcrRef")
-        if svcref is not None:
-            sline.refnum = svcref.text
+        for path in ("NtryDtls/TxDtls/Refs/AcctSvcrRef", "AcctSvcrRef"):
+            svcref = self._find(ntry, path)
+            refnum = svcref.text.strip() if svcref is not None and svcref.text else None
+            if refnum and refnum not in ("NOTPROVIDED", "NONREF"):
+                sline.refnum = refnum
+                break
 
         # Try to find memo from different possible locations
         refinf = self._find(ntry, "NtryDtls/TxDtls/RmtInf/Strd/CdtrRefInf/Ref")
@@ -234,31 +248,148 @@ class Iso20022Parser(AbstractStatementParser):
         if refinf is not None:
             sline.check_no = refinf.text
             sline.memo = sline.memo or refinf.text
+
+        tx_type = self._find(ntry, "BkTxCd/Domn/Fmly/Cd")
+        subfamily = self._find(ntry, "BkTxCd/Domn/Fmly/SubFmlyCd")
+        domain = self._find(ntry, "BkTxCd/Domn/Cd")
+        family = tx_type.text if tx_type is not None else None
+        subfamily_code = subfamily.text if subfamily is not None else None
+        domain_code = domain.text if domain is not None else None
+
+        sline.trntype = self._map_transaction_type(
+            crdeb, domain_code, family, subfamily_code
+        )
+
+        # The transaction amount in TxAmt is usually the original currency
+        # amount. Some banks instead provide that value in InstdAmt.
+        orig_amount = self._find(ntry, "NtryDtls/TxDtls/AmtDtls/TxAmt/Amt")
+        exchange_rate = self._find(
+            ntry, "NtryDtls/TxDtls/AmtDtls/TxAmt/CcyXchg/XchgRate"
+        )
+        if orig_amount is None:
+            orig_amount = self._find(ntry, "NtryDtls/TxDtls/AmtDtls/InstdAmt/Amt")
+            exchange_rate = self._find(
+                ntry, "NtryDtls/TxDtls/AmtDtls/InstdAmt/CcyXchg/XchgRate"
+            )
+        if orig_amount is not None:
+            orig_ccy = orig_amount.get("Ccy")
+            if orig_ccy and orig_ccy != self.statement.currency:
+                rate = (
+                    Decimal(exchange_rate.text)
+                    if exchange_rate is not None and exchange_rate.text
+                    else None
+                )
+                sline.orig_currency = Currency(orig_ccy, rate)
+        if sline.refnum:
+            sline.id = sline.refnum
+        else:
+            if sline.date is None:
+                raise exceptions.ParseError(
+                    0, "Transaction date is missing, cannot generate unique ID"
+                )
+            sline.id = generate_unique_transaction_id(sline, seen_ids)
+        if sline.id:
+            seen_ids.add(sline.id)
         return sline
+
+    def _map_transaction_type(
+        self,
+        crdeb: Optional[str],
+        domain: Optional[str],
+        family: Optional[str],
+        subfamily: Optional[str],
+    ) -> str:
+        if subfamily in ("CHRG", "BKFE", "OVCH") and family in (
+            "ADOP",
+            "CCRD",
+            "MCRD",
+            "MDOP",
+        ):
+            return "SRVCHG"
+        if subfamily in ("COMM", "COME", "COMI", "COMT", "TRFE"):
+            return "FEE"
+
+        if domain == "PMNT":
+            if family in ("CCRD", "MCRD"):
+                if subfamily in ("POSC", "POSD", "POSP", "SMRT"):
+                    return "POS"
+                if subfamily in ("CWDL", "XBCW"):
+                    return "ATM"
+            if family == "CNTR":
+                if subfamily == "CWDL":
+                    return "CASH"
+                if subfamily in ("CDPT", "DPST"):
+                    return "DEP"
+            if family in ("ICDT", "IRCT"):
+                if subfamily in (
+                    "ACCT",
+                    "BOOK",
+                    "AUTT",
+                    "BACT",
+                    "ICCT",
+                    "OWNI",
+                    "OWNE",
+                ):
+                    return "XFER"
+                if subfamily == "STDO":
+                    return "REPEATPMT"
+                return "PAYMENT" if crdeb == CD_DEBIT else "CREDIT"
+            if family in ("RCDT", "RRCT"):
+                if subfamily in (
+                    "ACCT",
+                    "BOOK",
+                    "AUTT",
+                    "BACT",
+                    "ICCT",
+                    "OWNI",
+                    "OWNE",
+                ):
+                    return "XFER"
+                if subfamily in ("ACDT", "SALA") and crdeb == CD_CREDIT:
+                    return "DIRECTDEP"
+                return "CREDIT" if crdeb == CD_CREDIT else "DEBIT"
+            if family in ("IDDT", "RDDT") and crdeb == CD_DEBIT:
+                return "DIRECTDEBIT"
+            if family == "ICHQ" and crdeb == CD_DEBIT:
+                return "CHECK"
+            if family == "RCHQ" and crdeb == CD_CREDIT:
+                return "DEP"
+
+        if crdeb == CD_CREDIT:
+            return "CREDIT"
+        if crdeb == CD_DEBIT:
+            return "DEBIT"
+        return "OTHER"
 
     def _parse_date(self, dtnode: Optional[ET.Element]) -> Optional[datetime.datetime]:
         if dtnode is None:
             return None
 
-        dt = self._find(dtnode, "Dt")
         dttm = self._find(dtnode, "DtTm")
+        if dttm is not None and dttm.text is not None:
+            try:
+                return datetime.datetime.fromisoformat(dttm.text.strip())
+            except ValueError as exc:
+                raise exceptions.ParseError(
+                    0, f"Invalid ISO 20022 date-time: {dttm.text}"
+                ) from exc
 
+        dt = self._find(dtnode, "Dt")
         if dt is not None and dt.text is not None:
-            dtvalue = self._notimezone(dt.text)
-            return datetime.datetime.strptime(dtvalue, "%Y-%m-%d")
-        else:
-            assert dttm is not None and dttm.text is not None
-            dtvalue = self._notimezone(dttm.text)
-            return datetime.datetime.strptime(dtvalue, "%Y-%m-%dT%H:%M:%S")
+            date_match = re.fullmatch(
+                r"(?P<date>\d{4}-\d{2}-\d{2})(?P<timezone>Z|[+-]\d{2}:\d{2})?",
+                dt.text.strip(),
+            )
+            if date_match is None:
+                raise exceptions.ParseError(0, f"Invalid ISO 20022 date: {dt.text}")
+            try:
+                return datetime.datetime.fromisoformat(date_match.group("date"))
+            except ValueError as exc:
+                raise exceptions.ParseError(
+                    0, f"Invalid ISO 20022 date: {dt.text}"
+                ) from exc
 
-    def _notimezone(self, dt: str) -> str:
-        # Sometimes we are getting time with ridiculous timezone, like
-        # "2017-04-01+02:00", which is unparseable by any python parsers. Strip
-        # out such timezone for good.
-        if "+" not in dt:
-            return dt
-        dt, tz = dt.split("+")
-        return dt
+        raise exceptions.ParseError(0, "No ISO 20022 date or date-time value found")
 
     def _parse_amount(self, amtnode: ET.Element) -> Decimal:
         assert amtnode.text is not None

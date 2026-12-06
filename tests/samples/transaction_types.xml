@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <BkToCstmrStmt>
+    <Stmt>
+      <Acct>
+        <Id><IBAN>CH0000000000000000000</IBAN></Id>
+        <Ccy>CHF</Ccy>
+      </Acct>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="CHF">0</Amt>
+        <Dt><Dt>2025-02-01</Dt></Dt>
+      </Bal>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="CHF">14</Amt>
+        <Dt><Dt>2025-02-01</Dt></Dt>
+      </Bal>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CCRD</Cd><SubFmlyCd>POSD</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CCRD</Cd><SubFmlyCd>CHRG</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CCRD</Cd><SubFmlyCd>CWDL</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CCRD</Cd><SubFmlyCd>XBCW</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>ICDT</Cd><SubFmlyCd>BOOK</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>ICDT</Cd><SubFmlyCd>DMCT</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>ACMT</Cd><Fmly><Cd>ADOP</Cd><SubFmlyCd>CHRG</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CNTR</Cd><SubFmlyCd>CWDL</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ATXN</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>SALA</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RDDT</Cd><SubFmlyCd>ESDD</SubFmlyCd></Fmly></Domn></BkTxCd></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd /></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd /></Ntry>
+      <Ntry><Amt Ccy="CHF">1</Amt><CdtDbtInd /><BookgDt><Dt>2025-02-01</Dt></BookgDt><BkTxCd /></Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>
