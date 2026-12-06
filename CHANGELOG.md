@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.3 (unreleased)
+## 0.9.0 (2026-12-06)
 
 - Python 3.11 or newer is now required (#27)
 - Transaction types are derived from ISO 20022 bank transaction codes, so

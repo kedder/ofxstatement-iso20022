@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ofxstatement-iso20022"
-version = "0.8.3.dev0"
+version = "0.9.0"
 authors = [
   { name="Andrey Lebedev", email="andrey@lebedev.lt" },
 ]
