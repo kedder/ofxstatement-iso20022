@@ -19,3 +19,5 @@
   updated. The plugin is still registered as `iso20022`.
 - License metadata fixed: the package is GPL-3.0-only, and the license text
   is now included in the distribution.
+- The source distribution now includes the changelog, license, ISO 20022
+  schema and test samples, so the tests can be run from it.

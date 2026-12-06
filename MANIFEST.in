@@ -1,0 +1,3 @@
+include README.rst CHANGELOG.md LICENSE.txt
+recursive-include doc *.xsd
+recursive-include tests *.py *.xml
