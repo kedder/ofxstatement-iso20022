@@ -6,7 +6,7 @@ import pytest
 
 from ofxstatement import exceptions
 from ofxstatement.ui import UI
-from ofxstatement.plugins.iso20022 import Iso20022Plugin
+from ofxstatement_iso20022.plugin import Iso20022Plugin
 
 HERE = os.path.dirname(__file__)
 SAMPLES_DIR = os.path.join(HERE, "samples")
@@ -135,9 +135,7 @@ def test_parse_original_currency_fake() -> None:
     stmt = parser.parse()
 
     assert len(stmt.lines) == 2
-    for line, expected_id in zip(
-        stmt.lines, ("txamt-ref", "entry-level-ref")
-    ):
+    for line, expected_id in zip(stmt.lines, ("txamt-ref", "entry-level-ref")):
         assert line.orig_currency is not None
         assert line.orig_currency.symbol == "EUR"
         assert line.orig_currency.rate == Decimal("0.9272")

@@ -78,7 +78,7 @@ class Iso20022Parser(AbstractStatementParser):
         m = re.match(r"\{(.*)\}", elem.tag)
         return m.groups()[0] if m else ""
 
-    def _get_statement_el(self, tree: ET.ElementTree) -> ET.Element:
+    def _get_statement_el(self, tree: "ET.ElementTree[ET.Element]") -> ET.Element:
         if self.version == CamtVersion.CAMT053:
             stmt = tree.find("./s:BkToCstmrStmt/s:Stmt", self.xmlns)
         else:
@@ -88,7 +88,7 @@ class Iso20022Parser(AbstractStatementParser):
         assert stmt is not None
         return stmt
 
-    def _parse_statement_properties(self, tree: ET.ElementTree) -> None:
+    def _parse_statement_properties(self, tree: "ET.ElementTree[ET.Element]") -> None:
         stmt = self._get_statement_el(tree)
 
         bnk = stmt.find("./s:Acct/s:Svcr/s:FinInstnId/s:BIC", self.xmlns)
@@ -184,7 +184,7 @@ class Iso20022Parser(AbstractStatementParser):
         self.statement.end_balance = bal_amts["CLBD"]
         self.statement.end_date = bal_dates["CLBD"]
 
-    def _parse_lines(self, tree: ET.ElementTree) -> None:
+    def _parse_lines(self, tree: "ET.ElementTree[ET.Element]") -> None:
         stmt = self._get_statement_el(tree)
         seen_ids: set[str] = set()
 
