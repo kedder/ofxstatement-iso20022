@@ -1,3 +1,4 @@
 include README.md CHANGELOG.md LICENSE.txt
+include Makefile Pipfile Pipfile.lock
 recursive-include doc *.xsd
 recursive-include tests *.py *.xml
