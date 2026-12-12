@@ -155,6 +155,17 @@ def test_transaction_reference_falls_back_to_entry_reference() -> None:
     ]
 
 
+def test_entries_in_other_currency_are_skipped() -> None:
+    plugin = Iso20022Plugin(UI(), {})
+    parser = plugin.get_parser(os.path.join(SAMPLES_DIR, "other_currency_entry.xml"))
+
+    stmt = parser.parse()
+
+    assert [(line.id, line.amount) for line in stmt.lines] == [
+        ("chf-entry", Decimal("10"))
+    ]
+
+
 def test_parse_date_and_datetime_formats() -> None:
     plugin = Iso20022Plugin(UI(), {})
     parser = plugin.get_parser(os.path.join(SAMPLES_DIR, "date_formats.xml"))
