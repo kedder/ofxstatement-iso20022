@@ -1,0 +1,78 @@
+# Scores your tests on each pull request, as advice only.
+#
+# On a pull request that changes Python files, qikly plants small faults on the
+# changed lines and runs the tests against each. It writes the changes the tests
+# did not notice to the run's summary, and adds one warning to the Checks tab
+# when something needs a look. No model is called, no key or secret is needed,
+# and no file is changed. Nothing here can fail the build: a miss, or a run that
+# could not score, leaves the check green.
+#
+# qikly and every action are pinned, so nothing changes until a pull request
+# changes the pin.
+
+name: qikly score
+
+on:
+  pull_request:
+    paths:
+      - "**.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qikly-score-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true # advisory only: this job never fails the build
+    env:
+      QIKLY_NO_VERSION_CHECK: "1"
+      PYTHONPATH: src # the tests import the package from the source folder
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0 # needed to find where the branch started
+          persist-credentials: false # the tests run the pull request's code
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      # The package itself is not installed, so the tests import the copy that
+      # qikly changes.
+      - name: Install
+        continue-on-error: true
+        run: python -m pip install pytest ofxstatement "qikly==0.7.0"
+
+      - name: Score the changed lines
+        continue-on-error: true
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          qikly --score src --with-tests tests --changed-since "origin/$BASE" --json > qikly-score.json
+
+      # Writes qikly's text to the run summary, and adds one warning to the
+      # Checks tab when something needs a look. It never fails the step.
+      - name: Report
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import json, os
+          try:
+              with open("qikly-score.json", encoding="utf-8") as f:
+                  score = json.load(f)
+          except (OSError, ValueError):
+              score = {"status": "not_scored", "comment": "### qikly: could not run on the latest push\n\nSee the log of the run."}
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(score.get("comment", "") + "\n")
+          status = score.get("status")
+          if status == "scored" and score.get("missed", 0) > 0:
+              print(f"::warning::qikly: {score['missed']} of {score['planted']} faults on changed lines were not caught by the tests")
+          elif status == "not_scored":
+              print("::warning::qikly: could not score this run, see the run summary")
+          PY
