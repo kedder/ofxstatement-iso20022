@@ -1,14 +1,11 @@
 # Scores your tests on each pull request, as advice only.
 #
 # On a pull request that changes Python files, qikly plants small faults on the
-# changed lines, runs the tests against each, and comments with the changes the
-# tests did not notice. No model is called, no key or secret is needed, and no
-# file is changed. Nothing here can fail the build: a miss, or a run that could
-# not score, leaves the check green.
-#
-# The comment is posted for pull requests from this repository. A pull request
-# from a fork gets read-only permissions from GitHub, so it gets no comment; the
-# same text is in the run's summary.
+# changed lines and runs the tests against each. It writes the changes the tests
+# did not notice to the run's summary, and adds one warning to the Checks tab
+# when something needs a look. No model is called, no key or secret is needed,
+# and no file is changed. Nothing here can fail the build: a miss, or a run that
+# could not score, leaves the check green.
 #
 # qikly and every action are pinned, so nothing changes until a pull request
 # changes the pin.
@@ -22,7 +19,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write # only to post or update one comment
 
 concurrency:
   group: qikly-score-${{ github.event.pull_request.number }}
@@ -59,38 +55,24 @@ jobs:
         run: |
           qikly --score src --with-tests tests --changed-since "origin/$BASE" --json > qikly-score.json
 
-      # One comment, updated on each push.
-      - name: Comment on the pull request
+      # Writes qikly's text to the run summary, and adds one warning to the
+      # Checks tab when something needs a look. It never fails the step.
+      - name: Report
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
-        with:
-          script: |
-            const fs = require('fs');
-            let score;
-            try {
-              score = JSON.parse(fs.readFileSync('qikly-score.json', 'utf8'));
-            } catch (error) {
-              score = { status: 'not_scored', comment: '<!-- qikly-score -->\n'
-                + '### qikly: could not run on the latest push\n\nSee the log of the run.' };
-            }
-            await core.summary.addRaw(score.comment).write();
-
-            const { owner, repo } = context.repo;
-            const pull = context.payload.pull_request;
-            if (pull.head.repo?.full_name !== `${owner}/${repo}`) return;
-            try {
-              const comments = await github.paginate(github.rest.issues.listComments,
-                { owner, repo, issue_number: pull.number, per_page: 100 });
-              const mine = comments.find(c => c.user?.type === 'Bot'
-                && c.body?.startsWith('<!-- qikly-score -->'));
-              if (mine) {
-                await github.rest.issues.updateComment(
-                  { owner, repo, comment_id: mine.id, body: score.comment });
-              } else if (score.status !== 'nothing_changed') {
-                await github.rest.issues.createComment(
-                  { owner, repo, issue_number: pull.number, body: score.comment });
-              }
-            } catch (error) {
-              core.warning(`Could not comment: ${error.message}. The text is in the run summary.`);
-            }
+        run: |
+          python - <<'PY'
+          import json, os
+          try:
+              with open("qikly-score.json", encoding="utf-8") as f:
+                  score = json.load(f)
+          except (OSError, ValueError):
+              score = {"status": "not_scored", "comment": "### qikly: could not run on the latest push\n\nSee the log of the run."}
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(score.get("comment", "") + "\n")
+          status = score.get("status")
+          if status == "scored" and score.get("missed", 0) > 0:
+              print(f"::warning::qikly: {score['missed']} of {score['planted']} faults on changed lines were not caught by the tests")
+          elif status == "not_scored":
+              print("::warning::qikly: could not score this run, see the run summary")
+          PY
