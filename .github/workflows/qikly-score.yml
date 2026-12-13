@@ -1,0 +1,94 @@
+# Scores your tests on each pull request, as advice only.
+#
+# On a pull request that changes Python files, qikly plants small faults on the
+# changed lines, runs the tests against each, and comments with the changes the
+# tests did not notice. No model is called, no key or secret is needed, and no
+# file is changed. Nothing here can fail the build: a miss, or a run that could
+# not score, leaves the check green.
+#
+# The comment is posted for pull requests from this repository. A pull request
+# from a fork gets read-only permissions from GitHub, so it gets no comment; the
+# same text is in the run's summary.
+#
+# qikly and every action are pinned, so a new version arrives as a pull request.
+
+name: qikly score
+
+on:
+  pull_request:
+    paths:
+      - "**.py"
+
+permissions:
+  contents: read
+  pull-requests: write # only to post or update one comment
+
+concurrency:
+  group: qikly-score-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true # advisory only: this job never fails the build
+    env:
+      QIKLY_NO_VERSION_CHECK: "1"
+      PYTHONPATH: src # the tests import the package from the source folder
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0 # needed to find where the branch started
+          persist-credentials: false # the tests run the pull request's code
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      # The package itself is not installed, so the tests import the copy that
+      # qikly changes.
+      - name: Install
+        run: python -m pip install pytest ofxstatement "qikly==0.7.0"
+
+      - name: Score the changed lines
+        continue-on-error: true
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          qikly --score src --with-tests tests --changed-since "origin/$BASE" --json > qikly-score.json
+
+      # One comment, updated on each push.
+      - name: Comment on the pull request
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            let score;
+            try {
+              score = JSON.parse(fs.readFileSync('qikly-score.json', 'utf8'));
+            } catch (error) {
+              score = { status: 'not_scored', comment: '<!-- qikly-score -->\n'
+                + '### qikly: could not run on the latest push\n\nSee the log of the run.' };
+            }
+            await core.summary.addRaw(score.comment).write();
+
+            const { owner, repo } = context.repo;
+            const pull = context.payload.pull_request;
+            if (pull.head.repo?.full_name !== `${owner}/${repo}`) return;
+            try {
+              const comments = await github.paginate(github.rest.issues.listComments,
+                { owner, repo, issue_number: pull.number, per_page: 100 });
+              const mine = comments.find(c => c.user?.type === 'Bot'
+                && c.body?.startsWith('<!-- qikly-score -->'));
+              if (mine) {
+                await github.rest.issues.updateComment(
+                  { owner, repo, comment_id: mine.id, body: score.comment });
+              } else if (score.status !== 'nothing_changed') {
+                await github.rest.issues.createComment(
+                  { owner, repo, issue_number: pull.number, body: score.comment });
+              }
+            } catch (error) {
+              core.warning(`Could not comment: ${error.message}. The text is in the run summary.`);
+            }
