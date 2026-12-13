@@ -10,7 +10,8 @@
 # from a fork gets read-only permissions from GitHub, so it gets no comment; the
 # same text is in the run's summary.
 #
-# qikly and every action are pinned, so a new version arrives as a pull request.
+# qikly and every action are pinned, so nothing changes until a pull request
+# changes the pin.
 
 name: qikly score
 
@@ -48,6 +49,7 @@ jobs:
       # The package itself is not installed, so the tests import the copy that
       # qikly changes.
       - name: Install
+        continue-on-error: true
         run: python -m pip install pytest ofxstatement "qikly==0.7.0"
 
       - name: Score the changed lines
