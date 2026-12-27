@@ -46,7 +46,7 @@ jobs:
       # qikly changes.
       - name: Install
         continue-on-error: true
-        run: python -m pip install pytest ofxstatement "qikly==0.7.0"
+        run: python -m pip install pytest ofxstatement "qikly==0.7.3"
 
       - name: Score the changed lines
         continue-on-error: true
